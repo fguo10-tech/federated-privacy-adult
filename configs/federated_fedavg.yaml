@@ -1,4 +1,4 @@
-# Federated leraning on TOY synthetic domains: smoke runs (CI), aggregation and robustness
+# Federated learning on TOY synthetic domains: smoke runs (CI), aggregation and robustness
 # ablations. Not the headline benchmark (that is configs/federated_adult.yaml on UCI Adult).
 # The three domain names are labels on synthetic numbers, not data about patients, accounts
 # or users.
