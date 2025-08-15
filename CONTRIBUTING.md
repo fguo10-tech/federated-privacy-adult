@@ -120,6 +120,10 @@ against this list.
 4. `mean ± std` means: average within a seed, then the mean and the sample standard deviation
    (ddof = 1) across seeds, computed with `src.common.metrics.summarise_by_seed`.
 5. Every `[Reproduced]` number has a raw CSV, a `config_used.yaml` and a `metadata.json` behind
+   it (written by `src.common.io.save_run_metadata`).
+6. Nothing is tuned on the reporting seeds 0–4 or on test data. Use seeds 100 and above for
+   development and tuning.
+7. No real medical, financial or personal data is committed. Datasets are downloaded by script
    into git-ignored folders; only generators, download scripts, checksums and tiny synthetic
    fixtures are committed.
 8. Regressions are reported as they are. If the method under study loses to a baseline, that is
