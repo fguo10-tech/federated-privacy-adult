@@ -17,6 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="session")
+def repo_root() -> Path:
+    """Absolute path of the repository checkout."""
+    return REPO_ROOT
 
 
 @pytest.fixture(scope="session")
