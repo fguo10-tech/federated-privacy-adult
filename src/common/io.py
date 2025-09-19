@@ -1,4 +1,4 @@
-"""Result files: run dierctories, CSV, JSON and run metadata.
+"""Result files: run directories, CSV, JSON and run metadata.
 
 Every run writes, next to its raw CSV files, the exact config it used
 (``config_used.yaml``) and a ``metadata.json`` with seeds, the command line and
