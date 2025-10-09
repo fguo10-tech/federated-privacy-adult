@@ -34,8 +34,8 @@ The reference run behind every `[Reproduced]` value:
 <!-- BEGIN GENERATED: reference_run_info -->
 | Reference run | Created (UTC) | Seeds | Environment | Wall-clock time |
 |---|---|---|---|---|
-| federated_adult | TBD | TBD | TBD | TBD |
-| federated_adult_dp | TBD | TBD | TBD | TBD |
+| federated_adult | not reported | not reported | not reported | not reported |
+| federated_adult_dp | not reported | not reported | not reported | not reported |
 <!-- END GENERATED: reference_run_info -->
 
 ## Contents
@@ -910,3 +910,104 @@ cell holds an estimate. The extended privacy study of `configs/federated_dp.yaml
 list: it was run and is reported in Section 2.6.
 
 | Method | Metric | Reproduced (mean ± std) | Notes |
+|---|---|---|---|
+| FedAvg, FEMNIST / LEAF writer clients | Accuracy, macro F1 | TBD [Target / TBD] | Optional secondary image benchmark; reader exists, nothing downloaded. |
+| FedAvg + DP, FEMNIST / LEAF writer clients | Accuracy at each ε | TBD [Target / TBD] | Same; the classical baselines are not planned on FEMNIST. |
+| Weighted FedAvg, Ray-based Flower engine | Agreement with the in-process engine | TBD [Target / TBD] | The engine has never completed a run; Ray workers failed to register. |
+| Robust aggregation under the implemented attacks `scale`, `gaussian_noise`, `label_flip` | Accuracy, F1 | TBD [Target / TBD] | Implemented and unit-tested, not run at reporting scale. |
+| Robust aggregation under stronger attacks (backdoor, adaptive, inference) | Attack success, accuracy | TBD [Target / TBD] | Not implemented. |
+| FedAvg with a real secure-aggregation backend | Bytes, wall-clock overhead | TBD [Target / TBD] | Only a masking simulation exists behind `SecureAggregator`. |
+| FedAvg with client-level DP | Accuracy at each client-level ε | TBD [Target / TBD] | Only record-level DP is implemented. |
+| Large-language-model architectures | — | TBD [Target / TBD] | Named in the project's goals; none is implemented in this draft. |
+
+How each item would be run, where a command exists:
+
+| Item | Command or starting point |
+|---|---|
+| FEMNIST / LEAF (Caldas et al., 2018) | Prepare LEAF-format JSON shards yourself with the LEAF scripts (https://github.com/TalwalkarLab/leaf), place them in `data/femnist/train/` (git-ignored), then run the command below. The config uses development seed 100 only; no reporting run is planned. |
+| Ray-based Flower engine | Install the optional extra with `pip install -e ".[flower-sim]"` (it pulls in `flwr[simulation]`), then run the opt-in test and the benchmark with the engine switched (commands below). |
+| Implemented attacks other than sign flip | Robustness suite with `--set robustness.attack.kind=label_flip` (or `scale`, `gaussian_noise`), command below. |
+| Stronger poisoning attacks | No command. New attack kinds would go in `src/federated/attacks.py`. |
+| Real secure-aggregation backend | No command. A backend would implement the `SecureAggregator` interface in `src/federated/secure_agg.py`. |
+| Client-level privacy | No command. It would replace the per-client record-level DP-SGD in `src/federated/privacy.py` with noise added to client updates at the server and a matching accountant. |
+
+```bash
+# FEMNIST / LEAF (after preparing data/femnist/train/)
+python -m experiments.run_federated_benchmark --config configs/optional/federated_femnist.yaml \
+    --suite main --out experiments/results/runs/federated_femnist
+
+# Ray-based Flower engine
+FEDERATED_RUN_RAY_TEST=1 python -m pytest tests/test_federated_flower.py -m flower_sim
+python -m experiments.run_federated_benchmark --config configs/federated_adult.yaml \
+    --suite main --set federation.engine=ray --out experiments/results/runs/federated_adult_ray
+
+# Another implemented attack in the robustness suite
+python -m experiments.run_federated_benchmark --config configs/federated_adult.yaml \
+    --suite robustness --set robustness.attack.kind=label_flip \
+    --out experiments/results/runs/federated_adult_label_flip
+```
+
+## 5. CSV schemas and templates
+
+The columns of every result CSV in the reference run:
+
+<!-- BEGIN GENERATED: csv_schemas -->
+Column lists are read from the header line of each CSV in `experiments/results/reference/`; header-only copies are in `experiments/results/templates/`.
+
+| File | Columns |
+|---|---|
+| `before_after/epsilon_tradeoff.csv` | `split`, `target_epsilon`, `method`, `epsilon_max_mean`, `epsilon_max_std`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `n_seeds` |
+| `before_after/federated.csv` | `track`, `metric_key`, `metric`, `unit`, `direction`, `before_method`, `before_mean`, `before_std`, `before_n`, `after_method`, `after_mean`, `after_std`, `after_n`, `delta`, `improvement_pct`, `status`, `source_label`, `note` |
+| `federated_adult/dp_tradeoff.csv` | `split`, `condition`, `mode`, `target_epsilon`, `max_grad_norm`, `delta`, `achieved_epsilon_mean`, `achieved_epsilon_max`, `noise_multiplier_per_client`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `n_seeds` |
+| `federated_adult/final.csv` | `suite`, `split`, `method`, `seed`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `fairness_gap_accuracy`, `fairness_gap_f1`, `rounds`, `bytes_total`, `bytes_up`, `bytes_down`, `epsilon_max`, `delta`, `train_rows`, `num_clients`, `shared_across_splits` |
+| `federated_adult/partition_stats.csv` | `split`, `seed`, `client`, `rows`, `positives`, `positive_rate`, `share_of_client_rows`, `composition` |
+| `federated_adult/per_client.csv` | `suite`, `split`, `condition`, `seed`, `round`, `client`, `domain`, `n_train`, `sample_rate`, `noise_multiplier`, `epsilon`, `update_norm`, `train_loss`, `local_eval_accuracy`, `domain_n`, `domain_accuracy`, `domain_precision`, `domain_recall`, `domain_f1`, `shared_across_splits` |
+| `federated_adult/per_group.csv` | `suite`, `split`, `method`, `seed`, `attribute`, `group`, `n`, `accuracy`, `positive_prediction_rate`, `true_positive_rate`, `shared_across_splits` |
+| `federated_adult/per_round.csv` | `suite`, `split`, `condition`, `seed`, `round`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `bytes_up_cum`, `bytes_down_cum`, `epsilon_max`, `delta` |
+| `federated_adult/summary.csv` | `suite`, `split`, `method`, `shared_across_splits`, `n_seeds`, `accuracy_mean`, `accuracy_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `f1_mean`, `f1_std`, `f1_macro_mean`, `f1_macro_std`, `train_loss_mean`, `train_loss_std`, `fairness_gap_accuracy_mean`, `fairness_gap_accuracy_std`, `fairness_gap_f1_mean`, `fairness_gap_f1_std`, `bytes_total_mean`, `bytes_total_std`, `epsilon_max_mean`, `epsilon_max_std`, `train_rows_mean`, `train_rows_std` |
+| `federated_adult/timings.csv` | `suite`, `split`, `condition`, `seed`, `wall_time_s`, `shared_across_splits` |
+| `federated_adult_dp/dp_tradeoff.csv` | `split`, `condition`, `mode`, `target_epsilon`, `max_grad_norm`, `delta`, `achieved_epsilon_mean`, `achieved_epsilon_max`, `noise_multiplier_per_client`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `n_seeds` |
+| `federated_adult_dp/final.csv` | `suite`, `split`, `method`, `seed`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `fairness_gap_accuracy`, `fairness_gap_f1`, `rounds`, `bytes_total`, `bytes_up`, `bytes_down`, `epsilon_max`, `delta`, `train_rows`, `num_clients`, `shared_across_splits` |
+| `federated_adult_dp/partition_stats.csv` | `split`, `seed`, `client`, `rows`, `positives`, `positive_rate`, `share_of_client_rows`, `composition` |
+| `federated_adult_dp/per_client.csv` | `suite`, `split`, `condition`, `seed`, `round`, `client`, `domain`, `n_train`, `sample_rate`, `noise_multiplier`, `epsilon`, `update_norm`, `train_loss`, `local_eval_accuracy`, `domain_n`, `domain_accuracy`, `domain_precision`, `domain_recall`, `domain_f1`, `shared_across_splits` |
+| `federated_adult_dp/per_group.csv` | `suite`, `split`, `method`, `seed`, `attribute`, `group`, `n`, `accuracy`, `positive_prediction_rate`, `true_positive_rate`, `shared_across_splits` |
+| `federated_adult_dp/per_round.csv` | `suite`, `split`, `condition`, `seed`, `round`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `bytes_up_cum`, `bytes_down_cum`, `epsilon_max`, `delta` |
+| `federated_adult_dp/summary.csv` | `suite`, `split`, `method`, `shared_across_splits`, `n_seeds`, `accuracy_mean`, `accuracy_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `f1_mean`, `f1_std`, `f1_macro_mean`, `f1_macro_std`, `train_loss_mean`, `train_loss_std`, `fairness_gap_accuracy_mean`, `fairness_gap_accuracy_std`, `fairness_gap_f1_mean`, `fairness_gap_f1_std`, `bytes_total_mean`, `bytes_total_std`, `epsilon_max_mean`, `epsilon_max_std`, `train_rows_mean`, `train_rows_std` |
+| `federated_adult_dp/timings.csv` | `suite`, `split`, `condition`, `seed`, `wall_time_s`, `shared_across_splits` |
+<!-- END GENERATED: csv_schemas -->
+
+Header-only copies of the same files are in [templates/](templates/), named
+`<run folder>__<file>.csv`. Use them to check that a new run, a replication or a benchmark
+submission writes the same columns before comparing it with the reference run.
+
+## 6. References
+
+- Abadi, M., Chu, A., Goodfellow, I., McMahan, H. B., Mironov, I., Talwar, K., and Zhang, L.
+  (2016). Deep Learning with Differential Privacy. *Proceedings of the 2016 ACM SIGSAC Conference
+  on Computer and Communications Security (CCS)*, 308–318. https://doi.org/10.1145/2976749.2978318
+- Becker, B., and Kohavi, R. (1996). Adult [Dataset]. UCI Machine Learning Repository.
+  https://doi.org/10.24432/C5XW20
+- Beutel, D. J., et al. (2020). Flower: A Friendly Federated Learning Research Framework.
+  arXiv:2007.14390.
+- Bonawitz, K., Ivanov, V., Kreuter, B., Marcedone, A., McMahan, H. B., Patel, S., Ramage, D.,
+  Segal, A., and Seth, K. (2017). Practical Secure Aggregation for Privacy-Preserving Machine
+  Learning. *Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security
+  (CCS)*, 1175–1191.
+- Caldas, S., Duddu, S. M. K., Wu, P., Li, T., Konečný, J., McMahan, H. B., Smith, V., and
+  Talwalkar, A. (2018). LEAF: A Benchmark for Federated Settings. arXiv:1812.01097.
+- Ding, F., Hardt, M., Miller, J., and Schmidt, L. (2021). Retiring Adult: New Datasets for Fair
+  Machine Learning. *Advances in Neural Information Processing Systems 34 (NeurIPS)*.
+- McMahan, H. B., Moore, E., Ramage, D., Hampson, S., and Agüera y Arcas, B. (2017).
+  Communication-Efficient Learning of Deep Networks from Decentralized Data. *Proceedings of the
+  20th International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 54.
+- Mironov, I. (2017). Rényi Differential Privacy. *2017 IEEE 30th Computer Security Foundations
+  Symposium (CSF)*, 263–275. https://doi.org/10.1109/CSF.2017.11
+- Yin, D., Chen, Y., Ramchandran, K., and Bartlett, P. (2018). Byzantine-Robust Distributed
+  Learning: Towards Optimal Statistical Rates. *Proceedings of the 35th International Conference
+  on Machine Learning (ICML)*, PMLR 80, 5650–5659.
+- Yousefpour, A., et al. (2021). Opacus: User-Friendly Differential Privacy Library in PyTorch.
+  arXiv:2109.12298.
+- Zhang, Y., Liu, J., Wang, J., Dai, L., Guo, F., and Cai, G. (2025). Federated Learning for
+  Cross-Domain Data Privacy: A Distributed Approach to Secure Collaboration. *2025 8th
+  International Symposium on Big Data and Applied Statistics (ISBDAS)*, 824–828.
+  https://doi.org/10.1109/ISBDAS64762.2025.11116917
