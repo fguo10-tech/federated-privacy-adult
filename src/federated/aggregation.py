@@ -97,6 +97,10 @@ def coordinate_median(
     ]
 
 
+def trimmed_mean(
+    updates: Sequence[Update],
+    num_examples: Sequence[int],
+    client_ids: Sequence[int] | None = None,
     *,
     beta: float,
 ) -> Update:
