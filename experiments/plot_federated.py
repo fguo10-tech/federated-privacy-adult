@@ -1,4 +1,4 @@
-"""Figures of a feedrated benchmark run, each saved next to the CSV it was drawn from.
+"""Figures of a federated benchmark run, each saved next to the CSV it was drawn from.
 
 Usage::
 
