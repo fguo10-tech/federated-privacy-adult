@@ -176,6 +176,8 @@ def make_partition(
     cfg: PartitionConfig,
     seed: int,
     num_clients: int | None = None,
+) -> Partition:
+    """Build the partition called ``name`` over ``dataset.train``.
 
     ``num_clients`` defaults to the number of natural domains (it is only overridden by the
     robustness suite, which uses ``robustness.num_clients`` IID clients).
