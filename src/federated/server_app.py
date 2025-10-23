@@ -84,6 +84,10 @@ def make_server_app(
                     train_content,
                     "train",
                     node_id,
+                    group_id=str(server_round),
+                )
+                for node_id in node_ids
+            ]
             train_replies = list(driver.send_and_receive(train_messages))
             aggregated, metrics = strategy.aggregate_train(server_round, train_replies)
             if aggregated is None:
