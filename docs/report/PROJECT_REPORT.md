@@ -426,3 +426,263 @@ The data are downloaded by `make data` (which runs `data/download_adult.py`) fro
 Adult was chosen because it is public, small enough to run 20 rounds over five seeds on a laptop, has a natural attribute (workclass) that splits it into domains of different size and label rate, and has a long history as a tabular benchmark. It is also a dataset with well-known limitations: it is a 1994 extract, it encodes the income distribution and the categories of its time, and it is not a fairness certification dataset. Section 10 returns to these limitations. The choice of Adult, and everything built on it below, is `[Assumption — not in paper]`.
 
 The role of each attribute:
+
+<!-- BEGIN GENERATED: adult_attribute_roles -->
+| Attribute | Type | Role | Encoding in the default mode (`fixed_public`) | Reason |
+|---|---|---|---|---|
+| `age` | integer (years) | evaluation-only | not a feature; grouped into the YAML age bands for fairness reports | protected attribute; used only for per-age-band fairness |
+| `workclass` | categorical | model input | one-hot over the 8 published values + `Unknown` for `?` (9 columns) | one-hot, published vocabulary + Unknown; also defines the three client domains |
+| `fnlwgt` | integer (sampling weight) | excluded | dropped before preprocessing | census sampling weight, not a property of the person |
+| `education` | categorical | excluded | dropped before preprocessing | redundant with education-num (its ordinal encoding) |
+| `education-num` | integer (ordinal 1-16) | model input | fixed_public: value / divisor from YAML (no fitted statistic) | continuous, scaled |
+| `marital-status` | categorical | model input | one-hot over the 7 published values + `Unknown` for `?` (8 columns) | one-hot, published vocabulary + Unknown; proxy for sex (Married-civ-spouse) |
+| `occupation` | categorical | model input | one-hot over the 14 published values + `Unknown` for `?` (15 columns) | one-hot, published vocabulary + Unknown |
+| `relationship` | categorical | model input | one-hot over the 6 published values + `Unknown` for `?` (7 columns) | one-hot, published vocabulary + Unknown; proxy for sex (Husband / Wife) |
+| `race` | categorical | evaluation-only | not a feature; kept as a group label for fairness reports | protected attribute; used only for per-group fairness |
+| `sex` | categorical | evaluation-only | not a feature; kept as a group label for fairness reports | protected attribute; used only for per-group fairness |
+| `capital-gain` | integer (US dollars) | model input | fixed_public: log1p, then / divisor from YAML (no fitted statistic) | continuous, scaled (log1p in fixed_public mode) |
+| `capital-loss` | integer (US dollars) | model input | fixed_public: log1p, then / divisor from YAML (no fitted statistic) | continuous, scaled (log1p in fixed_public mode) |
+| `hours-per-week` | integer (hours) | model input | fixed_public: value / divisor from YAML (no fitted statistic) | continuous, scaled |
+| `native-country` | categorical | model input | one-hot over the 41 published values + `Unknown` for `?` (42 columns) | one-hot, published vocabulary + Unknown |
+| `income` | binary label | target | `>50K` -> 1 (positive class), `<=50K` -> 0; trailing period of adult.test removed | binary income label (>50K is about 24% of rows) |
+<!-- END GENERATED: adult_attribute_roles -->
+
+*Table. The 14 Adult attributes and the target, their role and their encoding in the default data-independent scaling mode. It shows what reaches the model; it does not show that the remaining inputs are free of proxies, and `relationship` and `marital-status` are proxies for sex.*
+
+### 7.2 The federated example built on Adult
+
+All of the following is `[Assumption — not in paper]`.
+
+- **Clients.** Three workclass-based clients built from the training rows only: Private; Government (Federal-gov, State-gov, Local-gov); Self-employed (Self-emp-inc, Self-emp-not-inc). Training rows with an unknown workclass, Without-pay or Never-worked belong to no client. The workclass split is identical for every seed.
+- **IID control.** The same client rows shuffled with the run seed and dealt into three equal clients; it is reshuffled for every seed.
+- **Local-only training.** Each client trains alone on its own rows with the same model, the same number of local passes and no communication; the reported value is the mean over the three client models, each evaluated on the full shared test set.
+- **Federated training.** Sample-weighted FedAvg for 20 rounds over 5 seeds, all clients in every round.
+- **Differential privacy.** The ε sweep {1, 3, 8, no noise} at δ = 10⁻⁵ and clipping norm 2, with per-client calibration.
+- **Centralised baselines.** A centralised MLP of the same architecture (an upper bound for what federation can reach with this model), the same MLP trained on the client rows only (`centralised_mlp_client_rows`, because the full centralised baselines also see the rows that belong to no client), an RBF-kernel SVM, a Random Forest, a Decision Tree and a majority-class predictor. The centralised MLP keeps optimiser momentum across its 20 epochs, while clients rebuild the optimiser every round.
+
+The per-client row counts and label rates, computed from the downloaded files:
+
+<!-- BEGIN GENERATED: adult_partition_stats -->
+Computed from the downloaded `adult.data` (training rows only); source CSV `experiments/results/reference/federated_adult/partition_stats.csv`. [Reproduced]
+
+| Split | Client | Training rows | Positives (>50K) | Positive rate | Share of client rows | Workclass composition |
+|---|---|---|---|---|---|---|
+| Workclass split (primary, non-IID) | Private | 22,696 | 4,963 | 0.2187 | 0.7392 | Private 22696 |
+| Workclass split (primary, non-IID) | Government | 4,351 | 1,341 | 0.3082 | 0.1417 | Federal-gov 960, Local-gov 2093, State-gov 1298 |
+| Workclass split (primary, non-IID) | Self-employed | 3,657 | 1,346 | 0.3681 | 0.1191 | Self-emp-inc 1116, Self-emp-not-inc 2541 |
+| IID control, seed 0 | iid_0 | 10,235 | 2,619 | 0.2559 | 0.3333 | Federal-gov 338, Local-gov 735, Private 7525, Self-emp-inc 377, Self-emp-not-inc 855, State-gov 405 |
+| IID control, seed 0 | iid_1 | 10,235 | 2,500 | 0.2443 | 0.3333 | Federal-gov 322, Local-gov 678, Private 7582, Self-emp-inc 369, Self-emp-not-inc 842, State-gov 442 |
+| IID control, seed 0 | iid_2 | 10,234 | 2,531 | 0.2473 | 0.3333 | Federal-gov 300, Local-gov 680, Private 7589, Self-emp-inc 370, Self-emp-not-inc 844, State-gov 451 |
+
+Excluded from every client split: 1,857 training rows (? 1836, Never-worked 7, Without-pay 14; positive rate 0.1029). The workclass split is the same for every seed; the IID control is reshuffled with each run seed, so its per-client positive rates vary slightly between seeds while its client sizes stay fixed.
+<!-- END GENERATED: adult_partition_stats -->
+
+*Table. Per-client training rows, positive counts and rates, for the two partitions of the main benchmark: the workclass split and the three-client IID control. It shows one seed of the IID control; it does not show the ablation partitions or the test rows, which are shared by all methods.*
+
+### 7.3 Optional secondary benchmark: FEMNIST
+
+FEMNIST from LEAF is an optional secondary image benchmark only. According to LEAF it has 805,263 samples from 3,550 writers, 62 classes and 28×28 images, and LEAF is BSD 2-Clause licensed. In this repository a reader for LEAF-format files exists and is tested on a synthetic fixture; nothing is downloaded, no FEMNIST experiment was run, and every FEMNIST result is `[Target / TBD]`.
+
+### 7.4 Synthetic toy domains
+
+The configuration `configs/federated_fedavg.yaml` describes three synthetic toy domains, used for the smoke runs in continuous integration and for quick checks of the aggregation and robustness code without a download. The domains carry the labels "healthcare-like", "finance-like" and "user-behaviour-like", but they are synthetic numbers: a linear classification task with a different feature shift and a different positive rate per domain, unequal sizes on purpose so that weighted and unweighted FedAvg differ, and a small amount of label noise. They run on development seeds only and are never a reporting run. No result of the toy domains appears in this report, and the domain labels say nothing about patients, accounts or users.
+
+### 7.5 Configuration, seeds and statistical reporting
+
+| Item | Setting |
+|---|---|
+| Configs | `configs/federated_adult.yaml` (locked protocol), `configs/federated_dp.yaml` (extended privacy study), `configs/federated_fedavg.yaml` (synthetic toy domains, smoke runs), `configs/optional/federated_femnist.yaml` (optional, not run), `configs/before_after.yaml` (reporting definitions) |
+| Reporting seeds | 0, 1, 2, 3, 4 |
+| Development seeds (all tuning) | 100 and 101, plus a validation split carved from training rows |
+| Unit of replication | One seed: one run of every method and condition |
+| Reported statistic | Mean ± sample standard deviation over five seeds, final round |
+| Ablations | Aggregation rule, partitions, robustness, extended DP grid; one setting changed per suite, same seeds |
+
+Every setting was fixed on development seeds before the reference run: learning rate, batch size and hidden sizes from a small grid on validation data (the differences were within noise, so a better MLP probably exists) and the clipping norm from four values; momentum, local epochs, δ, the tree and SVM settings and the robustness suite were not tuned. No test-set selection happens anywhere: the federated runs report the final round, never the best round.
+
+The standard deviation is the sample standard deviation over five seeds. Five seeds are few. A difference smaller than the spread between seeds should be read as no evidence of a difference, and none of the tables carries a significance test. The centralised SVM, Decision Tree and majority-class predictor show a standard deviation of zero or close to zero because, given the same training rows, they are deterministic or nearly so; their spread says nothing about how much they would vary on other data.
+
+### 7.6 How the results were produced
+
+The reference run behind every `[Reproduced]` number was produced by `python -m experiments.run_reference`, which runs the benchmark over the reporting seeds, the ablation suites and the extended privacy study into `experiments/results/reference/` (the folders `federated_adult/` and `federated_adult_dp/`). The build step `python -m experiments.build_results` turns the result CSV files into the generated Markdown blocks and the Before / After charts, and `python -m experiments.sync_docs` injects the blocks into the documents. Your own runs go to `experiments/results/runs/`, which is git-ignored, and never overwrite the reference.
+
+```bash
+make install        # editable install with every optional extra
+make data           # download UCI Adult from the canonical UCI host and verify checksums
+make smoke          # tiny end-to-end run on the synthetic toy domains, no download
+make federated      # the benchmark on Adult, both splits, DP sweep, into experiments/results/runs/
+make federated-toy  # the benchmark on the synthetic toy domains, no download
+make docs-check     # fail if any generated table in the documentation is stale
+```
+
+<!-- BEGIN GENERATED: reference_run_info -->
+| Reference run | Created (UTC) | Seeds | Environment | Wall-clock time |
+|---|---|---|---|---|
+| federated_adult | TBD | TBD | TBD | TBD |
+| federated_adult_dp | TBD | TBD | TBD | TBD |
+<!-- END GENERATED: reference_run_info -->
+
+*Table. When and where the two parts of the reference run were made (the locked protocol with its ablations, and the extended privacy study), their seeds, software versions and wall-clock time. It describes one machine; timings on other hardware will differ.*
+
+<!-- BEGIN GENERATED: diagram_experiment_flow -->
+```mermaid
+flowchart TD
+    Cfg["Configs, YAML"]
+    Ref["run_reference"]
+    RunF["run_federated_benchmark"]
+    Own["Own runs, git-ignored"]
+    Raw["Raw CSVs per round,<br/>client, group"]
+    Summary["summary.csv<br/>mean and std over seeds"]
+    Plot["plot_federated"]
+    Figs["Per-run figures"]
+    BACfg["before_after.yaml"]
+    Paper["paper_values.py"]
+    Arch["Architecture diagrams"]
+    Build["build_results"]
+    BAOut["Before / After CSVs<br/>and charts"]
+    Gen["Generated Markdown blocks"]
+    Sync["sync_docs"]
+    Docs["README, RESULTS, report,<br/>poster, slides"]
+    Check["Stale-block check<br/>in CI and tests"]
+
+    Cfg --> RunF
+    Ref -->|"reporting seeds"| RunF
+    RunF -.->|"make federated"| Own
+    RunF --> Raw
+    Raw --> Summary
+    Raw --> Plot
+    Plot --> Figs
+    Summary --> Build
+    BACfg --> Build
+    Paper --> Build
+    Cfg -->|"verbatim listings"| Build
+    Arch -->|"first mermaid block"| Build
+    Build --> BAOut
+    Build --> Gen
+    Gen --> Sync
+    Sync --> Docs
+    Docs --> Check
+    Gen --> Check
+```
+<!-- END GENERATED: diagram_experiment_flow -->
+
+*Figure 4. Experiment and reporting flow from configuration files to the generated blocks in the documents. It shows the pipeline; it does not show any result.*
+
+## 8. Results
+
+Dataset: UCI Adult / Census Income (1994 U.S. Census extraction; 48,842 rows; workclass clients Private / Government / Self-employed plus IID control)
+
+Every value measured by this code in this chapter's tables is generated from the reference run and is `[Reproduced]`. The text describes the tables in words. Raw tables for every method, metric and condition are in [RESULTS.md](../../experiments/results/RESULTS.md).
+
+### 8.1 How to read the Before / After tables
+
+Each Before / After row compares one *Before* method (a baseline) with one *After* method (the method under study) on one metric, under the same configuration, dataset and seeds. The columns are defined as follows.
+
+| Metric | Unit | Direction | Before Method | Before Value | After Method | After Value | Delta (absolute) | Improvement % | Source Label |
+|---|---|---|---|---|---|---|---|---|---|
+| What is measured | Its unit | Whether higher or lower is better | The baseline | Mean ± sample standard deviation over 5 seeds | The method under study | Mean ± sample standard deviation over 5 seeds | After − Before, in the metric's own unit | Signed relative change, positive when After is better | `[Reproduced]` for every row |
+
+The Improvement % is computed from unrounded means. For a metric where higher is better,
+
+$$
+\text{Improvement \%} = \frac{\text{After} - \text{Before}}{\lvert \text{Before} \rvert} \times 100,
+$$
+
+and for a metric where lower is better,
+
+$$
+\text{Improvement \%} = \frac{\text{Before} - \text{After}}{\lvert \text{Before} \rvert} \times 100 .
+$$
+
+A positive Improvement % always means better after, and a negative Improvement % is a regression. The Delta keeps the raw sign, $\text{Delta} = \text{After} - \text{Before}$, so for a lower-is-better metric a negative Delta is an improvement. When the Before value is zero or near zero, or one side is infinite (an ε without DP), no percentage is computed and the row says why. An Improvement % says that the After method did better on this benchmark, under this protocol, by this much on average; it does not say that the difference is larger than the seed-to-seed spread, which the reader has to check against the two standard deviations, and it says nothing about other datasets, other client splits or other models.
+
+Two kinds of row appear in the federated tables, and they answer different questions. In the first kind the After method is weighted FedAvg without DP and the Before method is a baseline (local-only, the centralised MLP, SVM, Random Forest or Decision Tree); these rows say what federation gains or loses against each alternative. In the second kind the Before method is weighted FedAvg without DP and the After method is the same training with DP at one budget; these rows show the privacy cost, so a negative Improvement % is expected there and is the quantity of interest, not a defect. The communication and ε rows are lower-is-better and follow the same sign convention.
+
+### 8.2 Scope of reported results
+
+This report presents measurements produced by this repository under the documented benchmark protocol. It does not compare them with external paper-reported values; results from different datasets, label definitions and experimental setups are not treated as directly comparable.
+
+### 8.3 Full Before / After comparison
+
+<!-- BEGIN GENERATED: before_after_full -->
+Dataset: UCI Adult / Census Income (1994 U.S. Census extraction; 48,842 rows; workclass clients Private / Government / Self-employed plus IID control)
+
+Source label: [Reproduced]. Protocol for every Before and After value: 20 communication rounds, 5 seeds, mean ± sample standard deviation, shared Adult test set (16,281 rows). Values are mean ± sample standard deviation over 5 seeds. Underlying CSV: `experiments/results/reference/before_after/federated.csv`.
+
+**Clients: workclass clients**
+
+| Metric | Unit | Direction | Before Method | Before Value | After Method | After Value | Delta (absolute) | Improvement % | Source Label |
+|---|---|---|---|---|---|---|---|---|---|
+| Accuracy | fraction | Higher is better | SVM (centralised) | 0.8401 ± 0.0000 | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | -0.0028 | -0.3% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Random Forest (centralised) | 0.8650 ± 0.0003 | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | -0.0277 | -3.2% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Decision Tree (centralised) | 0.8598 ± 0.0001 | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | -0.0226 | -2.6% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Centralised MLP (upper bound) | 0.8475 ± 0.0012 | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | -0.0102 | -1.2% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Local-only (mean of 3 client models) | 0.8094 ± 0.0117 | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | +0.0278 | +3.4% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | Weighted FedAvg + DP (ε = 8) | 0.8355 ± 0.0041 | -0.0018 | -0.2% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | Weighted FedAvg + DP (ε = 3) | 0.8360 ± 0.0054 | -0.0013 | -0.1% | [Reproduced] |
+| Accuracy | fraction | Higher is better | Weighted FedAvg (no DP) | 0.8372 ± 0.0018 | Weighted FedAvg + DP (ε = 1) | 0.8225 ± 0.0056 | -0.0147 | -1.8% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | SVM (centralised) | 0.6268 ± 0.0000 | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | +0.0216 | +3.5% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Random Forest (centralised) | 0.6800 ± 0.0014 | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | -0.0315 | -4.6% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Decision Tree (centralised) | 0.6678 ± 0.0004 | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | -0.0193 | -2.9% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Centralised MLP (upper bound) | 0.6437 ± 0.0060 | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | +0.0048 | +0.7% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Local-only (mean of 3 client models) | 0.6369 ± 0.0072 | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | +0.0116 | +1.8% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | Weighted FedAvg + DP (ε = 8) | 0.6272 ± 0.0079 | -0.0213 | -3.3% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | Weighted FedAvg + DP (ε = 3) | 0.6364 ± 0.0090 | -0.0121 | -1.9% | [Reproduced] |
+| F1 (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6485 ± 0.0089 | Weighted FedAvg + DP (ε = 1) | 0.6236 ± 0.0082 | -0.0248 | -3.8% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | SVM (centralised) | 0.6983 ± 0.0000 | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | -0.0357 | -5.1% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Random Forest (centralised) | 0.7726 ± 0.0020 | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | -0.1099 | -14.2% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Decision Tree (centralised) | 0.7587 ± 0.0003 | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | -0.0961 | -12.7% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Centralised MLP (upper bound) | 0.7182 ± 0.0036 | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | -0.0556 | -7.7% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Local-only (mean of 3 client models) | 0.5859 ± 0.0323 | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | +0.0767 | +13.1% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | Weighted FedAvg + DP (ε = 8) | 0.6751 ± 0.0129 | +0.0125 | +1.9% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | Weighted FedAvg + DP (ε = 3) | 0.6696 ± 0.0247 | +0.0070 | +1.1% | [Reproduced] |
+| Precision (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6626 ± 0.0154 | Weighted FedAvg + DP (ε = 1) | 0.6252 ± 0.0140 | -0.0375 | -5.7% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | SVM (centralised) | 0.5686 ± 0.0000 | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | +0.0675 | +11.9% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Random Forest (centralised) | 0.6072 ± 0.0032 | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | +0.0289 | +4.8% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Decision Tree (centralised) | 0.5964 ± 0.0005 | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | +0.0398 | +6.7% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Centralised MLP (upper bound) | 0.5834 ± 0.0113 | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | +0.0528 | +9.0% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Local-only (mean of 3 client models) | 0.7075 ± 0.0539 | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | -0.0714 | -10.1% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | Weighted FedAvg + DP (ε = 8) | 0.5857 ± 0.0092 | -0.0504 | -7.9% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | Weighted FedAvg + DP (ε = 3) | 0.6081 ± 0.0326 | -0.0281 | -4.4% | [Reproduced] |
+| Recall (class >50K) | fraction | Higher is better | Weighted FedAvg (no DP) | 0.6361 ± 0.0300 | Weighted FedAvg + DP (ε = 1) | 0.6222 ± 0.0034 | -0.0139 | -2.2% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | SVM (centralised) | 0.0650 ± 0.0000 | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | +0.0361 | -55.5% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Random Forest (centralised) | 0.0509 ± 0.0021 | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | +0.0503 | -98.8% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Decision Tree (centralised) | 0.0557 ± 0.0005 | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | +0.0454 | -81.5% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Centralised MLP (upper bound) | 0.0640 ± 0.0032 | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | +0.0371 | -57.9% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Local-only (mean of 3 client models) | 0.1442 ± 0.0319 | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | -0.0430 | +29.9% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | Weighted FedAvg + DP (ε = 8) | 0.0941 ± 0.0142 | -0.0070 | +6.9% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | Weighted FedAvg + DP (ε = 3) | 0.1010 ± 0.0195 | -0.0001 | +0.1% | [Reproduced] |
+| Per-client fairness gap (accuracy) | fraction | Lower is better | Weighted FedAvg (no DP) | 0.1011 ± 0.0088 | Weighted FedAvg + DP (ε = 1) | 0.1541 ± 0.0515 | +0.0530 | -52.4% | [Reproduced] |
+| Communication cost | MB | Lower is better | SVM (centralised) | 0.000 ± 0.000 | Weighted FedAvg (no DP) | 9.409 ± 0.000 | +9.409 | N/A — baseline zero / not comparable | [Reproduced] |
+| Communication cost | MB | Lower is better | Random Forest (centralised) | 0.000 ± 0.000 | Weighted FedAvg (no DP) | 9.409 ± 0.000 | +9.409 | N/A — baseline zero / not comparable | [Reproduced] |
+| Communication cost | MB | Lower is better | Decision Tree (centralised) | 0.000 ± 0.000 | Weighted FedAvg (no DP) | 9.409 ± 0.000 | +9.409 | N/A — baseline zero / not comparable | [Reproduced] |
+| Communication cost | MB | Lower is better | Centralised MLP (upper bound) | 0.000 ± 0.000 | Weighted FedAvg (no DP) | 9.409 ± 0.000 | +9.409 | N/A — baseline zero / not comparable | [Reproduced] |
+| Communication cost | MB | Lower is better | Local-only (mean of 3 client models) | 0.000 ± 0.000 | Weighted FedAvg (no DP) | 9.409 ± 0.000 | +9.409 | N/A — baseline zero / not comparable | [Reproduced] |
+| Communication cost | MB | Lower is better | Weighted FedAvg (no DP) | 9.409 ± 0.000 | Weighted FedAvg + DP (ε = 8) | 9.409 ± 0.000 | +0.000 | +0.0% | [Reproduced] |
+| Communication cost | MB | Lower is better | Weighted FedAvg (no DP) | 9.409 ± 0.000 | Weighted FedAvg + DP (ε = 3) | 9.409 ± 0.000 | +0.000 | +0.0% | [Reproduced] |
+| Communication cost | MB | Lower is better | Weighted FedAvg (no DP) | 9.409 ± 0.000 | Weighted FedAvg + DP (ε = 1) | 9.409 ± 0.000 | +0.000 | +0.0% | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | SVM (centralised) | ∞ | Weighted FedAvg (no DP) | ∞ | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Random Forest (centralised) | ∞ | Weighted FedAvg (no DP) | ∞ | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Decision Tree (centralised) | ∞ | Weighted FedAvg (no DP) | ∞ | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Centralised MLP (upper bound) | ∞ | Weighted FedAvg (no DP) | ∞ | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Local-only (mean of 3 client models) | ∞ | Weighted FedAvg (no DP) | ∞ | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Weighted FedAvg (no DP) | ∞ | Weighted FedAvg + DP (ε = 8) | 8.00 ± 0.00 | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Weighted FedAvg (no DP) | ∞ | Weighted FedAvg + DP (ε = 3) | 3.00 ± 0.00 | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+| Privacy budget ε | ε | Lower is better | Weighted FedAvg (no DP) | ∞ | Weighted FedAvg + DP (ε = 1) | 1.00 ± 0.00 | N/A — baseline zero / not comparable | N/A — baseline zero / not comparable | [Reproduced] |
+
+- Communication cost, SVM (centralised) → Weighted FedAvg (no DP): Before is zero or near zero (|Before| <= 1e-06 MB), so a percentage would be meaningless.
+- Communication cost, Random Forest (centralised) → Weighted FedAvg (no DP): Before is zero or near zero (|Before| <= 1e-06 MB), so a percentage would be meaningless.
+- Communication cost, Decision Tree (centralised) → Weighted FedAvg (no DP): Before is zero or near zero (|Before| <= 1e-06 MB), so a percentage would be meaningless.
+- Communication cost, Centralised MLP (upper bound) → Weighted FedAvg (no DP): Before is zero or near zero (|Before| <= 1e-06 MB), so a percentage would be meaningless.
+- Communication cost, Local-only (mean of 3 client models) → Weighted FedAvg (no DP): Before is zero or near zero (|Before| <= 1e-06 MB), so a percentage would be meaningless.
+- Privacy budget ε, SVM (centralised) → Weighted FedAvg (no DP): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Random Forest (centralised) → Weighted FedAvg (no DP): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Decision Tree (centralised) → Weighted FedAvg (no DP): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Centralised MLP (upper bound) → Weighted FedAvg (no DP): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Local-only (mean of 3 client models) → Weighted FedAvg (no DP): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Weighted FedAvg (no DP) → Weighted FedAvg + DP (ε = 8): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Weighted FedAvg (no DP) → Weighted FedAvg + DP (ε = 3): One side is infinite, so a difference or ratio is not meaningful.
+- Privacy budget ε, Weighted FedAvg (no DP) → Weighted FedAvg + DP (ε = 1): One side is infinite, so a difference or ratio is not meaningful.
+
+**Clients: IID control**
+
