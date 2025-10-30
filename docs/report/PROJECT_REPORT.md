@@ -1,0 +1,428 @@
+# Federated learning with differential privacy on UCI Adult: a reference implementation with a Before / After comparison
+
+The federated-privacy-adult contributors
+
+Original draft date: 2024-11-19. This updated version removes citations and paper-reported values that were not part of the original draft. Several measured results are regressions against a baseline, and they are shown as such. Repository measurements are labelled `[Reproduced]` or `[Target / TBD]`, and every measured value appears only inside a generated block rebuilt from result files.
+
+## Abstract
+
+This report documents a reference implementation for researchers of one problem: training one model across data owners who cannot pool their raw data, with an explicit privacy budget. The repository provides a complete, runnable version of federated learning with differential privacy, with every setting it needs (the number of clients, the model, the optimiser, the privacy budget and the privacy mechanism) written down as an explicit assumption, a set of baselines, privacy accounting with a written scope, robust aggregation under attack, and a Before / After comparison measured under a multi-seed protocol with documented conditions.
+
+The benchmark runs Flower-based, sample-count-weighted federated averaging with Opacus DP-SGD on the public UCI Adult / Census Income dataset, split into three workclass-based clients plus an IID control. It compares the federated model with centralised and local-only baselines, sweeps the privacy budget ε, extends that sweep to a finer grid and to other clipping norms, compares aggregation rules with and without Byzantine clients, and states explicitly which released quantities the privacy guarantee covers and which it does not. A secure-aggregation interface is provided with a masking simulation that is labelled as a simulation and is not wired into training.
+
+The measured results `[Reproduced]` include gains and regressions, and both are shown. On the workclass clients, weighted FedAvg is more accurate than the clients' own local-only models and less accurate than the centralised Random Forest and Decision Tree. With differential privacy, accuracy changes little at ε = 8 and ε = 3 and drops more at ε = 1, and F1 is lower at all three budgets; the extended privacy study shows accuracy falling clearly at ε = 0.3 and, at ε = 0.1, dropping to about or below the majority-class rate. The repository contains no large-language-model component.
+
+## Executive summary
+
+**What was built.** A single Python package (`src`) with a federated-learning module, a shared utility layer, experiment runners, a reference run over the reporting seeds 0 to 4, and a documentation pipeline in which every measured number is generated from result files and injected into the documents by `python -m experiments.sync_docs`. The detailed raw tables are in [RESULTS.md](../../experiments/results/RESULTS.md); the step-by-step topic guide is [the federated topic guide](../../docs/investigations/01-federated-privacy-cross-domain.md).
+
+**Federated learning on Adult `[Reproduced]`.** The generated observations below summarise the benchmark. On the workclass clients, weighted FedAvg is more accurate than the clients' own local-only models and less accurate than the centralised Random Forest and Decision Tree; its accuracy is slightly lower than that of a centralised network of the same architecture. With differential privacy, accuracy changes little at ε = 8 and ε = 3 (within the seed-to-seed spread) and drops more at ε = 1, and F1 is lower at all three budgets. The per-client fairness gap of the federated model is larger than that of the centralised model. The tables give the values.
+
+<!-- BEGIN GENERATED: findings -->
+Dataset: UCI Adult / Census Income (1994 U.S. Census extraction; 48,842 rows; workclass clients Private / Government / Self-employed plus IID control)
+
+- Weighted FedAvg without DP on the workclass clients: accuracy 0.8372 ± 0.0018, F1 0.6485 ± 0.0089. [Reproduced]
+- Accuracy: Centralised MLP (upper bound) 0.8475 ± 0.0012 → Weighted FedAvg (no DP) 0.8372 ± 0.0018 (Delta -0.0102, Improvement -1.2%); F1 (class >50K): Centralised MLP (upper bound) 0.6437 ± 0.0060 → Weighted FedAvg (no DP) 0.6485 ± 0.0089 (Delta +0.0048, Improvement +0.7%). [Reproduced]
+- Accuracy: Local-only (mean of 3 client models) 0.8094 ± 0.0117 → Weighted FedAvg (no DP) 0.8372 ± 0.0018 (Delta +0.0278, Improvement +3.4%); F1 (class >50K): Local-only (mean of 3 client models) 0.6369 ± 0.0072 → Weighted FedAvg (no DP) 0.6485 ± 0.0089 (Delta +0.0116, Improvement +1.8%). [Reproduced]
+- Accuracy: SVM (centralised) 0.8401 ± 0.0000 → Weighted FedAvg (no DP) 0.8372 ± 0.0018 (Delta -0.0028, Improvement -0.3%); F1 (class >50K): SVM (centralised) 0.6268 ± 0.0000 → Weighted FedAvg (no DP) 0.6485 ± 0.0089 (Delta +0.0216, Improvement +3.5%). [Reproduced]
+- Accuracy: Random Forest (centralised) 0.8650 ± 0.0003 → Weighted FedAvg (no DP) 0.8372 ± 0.0018 (Delta -0.0277, Improvement -3.2%); F1 (class >50K): Random Forest (centralised) 0.6800 ± 0.0014 → Weighted FedAvg (no DP) 0.6485 ± 0.0089 (Delta -0.0315, Improvement -4.6%). [Reproduced]
+- Accuracy: Decision Tree (centralised) 0.8598 ± 0.0001 → Weighted FedAvg (no DP) 0.8372 ± 0.0018 (Delta -0.0226, Improvement -2.6%); F1 (class >50K): Decision Tree (centralised) 0.6678 ± 0.0004 → Weighted FedAvg (no DP) 0.6485 ± 0.0089 (Delta -0.0193, Improvement -2.9%). [Reproduced]
+- Privacy cost — Accuracy: Weighted FedAvg (no DP) 0.8372 ± 0.0018 → Weighted FedAvg + DP (ε = 8) 0.8355 ± 0.0041 (Delta -0.0018, Improvement -0.2%); F1 (class >50K): Weighted FedAvg (no DP) 0.6485 ± 0.0089 → Weighted FedAvg + DP (ε = 8) 0.6272 ± 0.0079 (Delta -0.0213, Improvement -3.3%); achieved ε 8.00 ± 0.00. [Reproduced]
+- Privacy cost — Accuracy: Weighted FedAvg (no DP) 0.8372 ± 0.0018 → Weighted FedAvg + DP (ε = 3) 0.8360 ± 0.0054 (Delta -0.0013, Improvement -0.1%); F1 (class >50K): Weighted FedAvg (no DP) 0.6485 ± 0.0089 → Weighted FedAvg + DP (ε = 3) 0.6364 ± 0.0090 (Delta -0.0121, Improvement -1.9%); achieved ε 3.00 ± 0.00. [Reproduced]
+- Privacy cost — Accuracy: Weighted FedAvg (no DP) 0.8372 ± 0.0018 → Weighted FedAvg + DP (ε = 1) 0.8225 ± 0.0056 (Delta -0.0147, Improvement -1.8%); F1 (class >50K): Weighted FedAvg (no DP) 0.6485 ± 0.0089 → Weighted FedAvg + DP (ε = 1) 0.6236 ± 0.0082 (Delta -0.0248, Improvement -3.8%); achieved ε 1.00 ± 0.00. [Reproduced]
+- Non-IID effect — weighted FedAvg without DP: accuracy 0.8372 ± 0.0018 on the workclass clients versus 0.8459 ± 0.0012 on the IID control (difference -0.0086). [Reproduced]
+- Majority-class reference: accuracy 0.7638 ± 0.0000, F1 0.0000 ± 0.0000 — the floor any accuracy figure must be read against. [Reproduced]
+- Per-client fairness gap (accuracy, max − min over the three workclass domains): centralised MLP 0.0640 ± 0.0032, weighted FedAvg 0.1011 ± 0.0088, FedAvg + DP (ε = 3) 0.1010 ± 0.0195. [Reproduced]
+<!-- END GENERATED: findings -->
+
+**What the list means for a user.** Federation is worth its cost here relative to training alone: each of the three clients reaches a better model by taking part than by training on its own rows. It is not a way to beat a centralised tree model on pooled tabular data, and record-level differential privacy has a measurable price in the F1 of the positive class even at the loosest budget of the locked sweep. Chapter 9 turns these observations into applicability conditions, each stated next to the measured fact it rests on.
+
+**Related documents.** The [README](../../README.md) is the entry point; [the architecture documents](../architecture/README.md) explain the four diagrams; [the dataset cards](../../data/README.md) describe Adult, the optional FEMNIST benchmark and the synthetic toy domains; the [poster](../poster/POSTER.md) and the [slides](../slides/PRESENTATION.md) summarise this report; and [the notebook](../../notebooks/01_federated_privacy_tradeoff.ipynb) walks through the privacy trade-off.
+
+**What this does not show.** Nothing here was run on a real federation, across real organisations or on private data. The federated clients are three simulated domains carved from one public 1994 census extract, the privacy guarantee is record-level and not client-level, and the secure-aggregation component is a simulation. Everything not run is `[Target / TBD]`.
+
+## 1. Introduction
+
+Machine learning is increasingly proposed for data that are spread across organisations which cannot or will not pool them: hospitals, banks, public agencies and the operators of user-facing services. Federated learning promises a shared model without moving the data, and differential privacy promises a bound on what that model, or the updates that produced it, reveal about any single record. Both promises carry risks that are easy to understate. A federated model can be worse than one trained on pooled data, and worse for some participants than for others; a privacy guarantee can be stated for one quantity while other quantities leave the client unprotected; and a description of such a system is of little use to others unless every setting needed to run it is written down. A reference implementation is useful to researchers in that situation: an executable definition of the method with every setting written down, baselines run on the same inputs, a stated protocol, a precise statement of what the privacy guarantee covers, and a record of the conditions under which the method does well and the conditions under which it does not.
+
+This repository is a deliberately narrow research reference implementation. It evaluates record-level differential privacy in federated learning on one public dataset. It contains no large-language-model component: no such model is trained, fine-tuned, called or evaluated. Nothing in it is production-ready, and nothing has been deployed. Its privacy, robustness and reproducibility claims are limited to three concrete properties: a written statement of which released quantities the guarantee covers, aggregation rules measured against clients that send malicious updates, and results produced by the code under a stated protocol.
+
+The companion project `ddqn-os-scheduling` is a separate repository with its own code, data and results; the two share the same direction and the same reporting conventions, and nothing in this report depends on it.
+
+This repository is a reference implementation for researchers. Its contributions are the following.
+
+1. **Documented settings.** The repository defines a federated benchmark on UCI Adult with three workclass-based clients and an IID control, a small multilayer perceptron trained with one local epoch of momentum SGD per round, sample-weighted FedAvg over 20 rounds, and record-level DP-SGD with a stated δ, clipping norm and accountant. Every such setting is in a YAML file and tagged `[Assumption — not in paper]`, and the unweighted mean is kept as a switchable ablation next to the sample-weighted default. Chapter 3 lists the design choices and the reason for each.
+2. **Baselines and a seeded, like-for-like evaluation.** Local-only models, a centralised MLP of the same architecture (also trained on the client rows only), and centralised SVM, Random Forest, Decision Tree and majority-class baselines. All methods are evaluated on the same shared test rows per seed, reporting seeds are held out from all tuning, the final round is always reported, and results are given as mean and sample standard deviation over five seeds, with per-client and per-group breakdowns.
+3. **Privacy accounting with a scope statement.** Per-client DP-SGD through Opacus, Rényi accounting over all steps of all rounds, per-client noise calibration to a target ε, a table of every quantity that leaves a client together with whether the (ε, δ) guarantee covers it, and a record of the privacy defects found and fixed in this code.
+4. **Robustness and secure aggregation, each with its limits stated.** A robustness suite with Byzantine clients and three aggregation rules, and a secure-aggregation interface whose only implementation is a pairwise-masking simulation, labelled as such and not wired into training.
+5. **Before / After reporting with regressions shown.** A single build step turns result files into Before / After tables and charts, a synchronisation step injects them into every document, and a continuous-integration check fails when any table is stale, so a measured number cannot drift between documents. Every regression of the method under study appears in these tables as a negative Improvement %.
+
+The rest of the report is organised as follows. Section 2 gives background. Section 3 lists the design choices of this implementation and their reasons. Section 4 describes the system. Section 5 describes federated training: clients and partitions, the client model, the aggregation rules, the Flower apps and communication accounting. Section 6 describes privacy and robustness: the DP mechanism and its accounting, what is released, the guarantee and its limits, the secure-aggregation simulation and robust aggregation under attack. Section 7 describes the datasets and the protocol. Section 8 presents the results, Section 9 discusses what they show and when the methods apply, Section 10 lists threats to validity, Section 11 covers ethics, privacy and safety, Section 12 describes how researchers and platform teams could adopt the code, and Section 13 sets out future work. Appendices hold configuration listings, file schemas, a glossary, a replication checklist and the reference list.
+
+## 2. Background and related work
+
+This report studies federated learning with differential privacy: clients train locally, a server averages their model parameters, and noise is added to client gradient updates. The sections below describe the implementation and the background it relies on.
+
+### 2.1 Federated learning and non-IID data
+
+Federated learning trains a shared model on data that remains with its owners. Federated averaging (FedAvg) lets each client run several local optimisation steps and then averages the client models, weighting each by its number of training examples. When client data are not identically distributed (non-IID), local models drift towards their own distributions and the average can be worse than a model trained on pooled data. Two kinds of non-IID data matter in this report. *Covariate and label shift* means that clients hold different kinds of people with different label rates; the workclass split has both, because the three domains differ in occupation, education and income. *Quantity skew* means that clients hold very different numbers of rows; the workclass split has that too, because one client holds most of the rows. The ablation partitions of Section 5.1 separate these two effects.
+
+Flower is a framework for writing federated clients and servers; this repository uses its Flower 1.13 `ClientApp`, `ServerApp` and `Driver` APIs. Messages use `RecordSet`, with `ParametersRecord` for model weights and `MetricsRecord` for scalar replies. FEMNIST from the LEAF benchmark is an optional secondary benchmark with natural per-writer clients.
+
+### 2.2 Differential privacy, DP-SGD and Rényi accounting
+
+A randomised mechanism $\mathcal{M}$ is $(\varepsilon, \delta)$-differentially private if for all neighbouring datasets $D, D'$ that differ in one record and every set of outcomes $O$, $\Pr[\mathcal{M}(D) \in O] \le e^{\varepsilon} \Pr[\mathcal{M}(D') \in O] + \delta$. Smaller ε means stronger privacy; δ is a small probability with which the bound may fail, conventionally set below one over the number of records. DP-SGD makes stochastic gradient descent private by clipping each example's gradient, adding Gaussian noise to the sum and sampling minibatches at random. The privacy loss of many such steps is composed tightly with Rényi differential privacy, which this repository uses through Opacus on PyTorch.
+
+In federated learning the protected unit can be a single record (record-level privacy) or a whole client (client-level or user-level privacy). The two answer different questions. Record-level privacy bounds what can be learned about one row of one client from what that client sends; client-level privacy bounds what can be learned about whether a client took part at all. The guarantee implemented here is record-level only, and Section 6.3 states exactly which released quantities it covers.
+
+### 2.3 Secure aggregation and Byzantine robustness
+
+Differential privacy limits what a model reveals about any record; it does not hide an individual client's update from the server. Secure aggregation protocols let the server learn only the sum of the updates, using pairwise masks that cancel and secret sharing to survive dropouts. Without such protection, gradients or updates can leak training examples. A separate threat is a client that sends a malicious update. Byzantine-robust aggregation rules such as the coordinate-wise median, trimmed mean and Krum bound the influence of a minority of such clients. Classical baselines in this repository are built with scikit-learn.
+
+The three properties are independent. A system can be differentially private and still expose each update to the server; it can use secure aggregation and still be poisoned by one client; and a robust aggregation rule that inspects individual updates is in tension with secure aggregation, which hides them. This repository implements differential privacy and robust aggregation, and simulates only the arithmetic of secure aggregation; it does not resolve the tension, and Section 6 says which component protects against what.
+
+## 3. Design choices and assumptions
+
+The table lists the main design choices of this implementation, what each one does and why it was made. Every setting in it is chosen by this repository and tagged `[Assumption — not in paper]`; the values live in the YAML files listed in Appendix A, and the chapters named in the second column describe each choice in detail.
+
+| Design choice | What this implementation does | Why |
+|---|---|---|
+| Dataset | UCI Adult / Census Income (1994 extraction), downloaded by a script and never committed (Section 7.1) | It is public and tabular, small enough to run 20 rounds over five seeds on a laptop, and has a natural domain attribute (workclass) that splits it into domains of different size and label rate |
+| Clients | Three workclass-based clients (Private, Government, Self-employed) plus an IID control built from the same rows (Sections 5.1 and 7.2) | The workclass split produces distribution shift and size imbalance at once; the IID control removes both, so the effect of client heterogeneity can be separated |
+| Aggregation | Sample-weighted FedAvg; the unweighted mean is kept as the ablation `aggregation_suite` (Section 5.3) | Weights proportional to each client's number of rows give each client an influence that matches its data |
+| Model | An MLP with hidden layers of 128 and 64 ReLU units, without batch normalisation (Section 5.2) | It can be trained federatedly with DP-SGD; Opacus needs per-sample gradients, and batch normalisation mixes samples |
+| Local training | One local epoch of minibatch SGD with momentum per round, every client in every round, with the optimiser rebuilt every round (Section 5.2) | Clients carry no state between rounds, so every reply is a pure function of its inputs and runs are identical across execution engines |
+| Differential privacy | Record-level DP-SGD through Opacus with (ε, δ) stated explicitly, δ = 10⁻⁵, clipping norm 2, Rényi accounting over all steps of all rounds, and per-client noise calibrated to a target ε in {1, 3, 8, no noise} (Sections 6.1 and 6.2) | The guarantee is explicit, and each client can enforce it on its own without trusting the server to add noise |
+| Feature scaling | Continuous attributes are divided by public constants from YAML; categorical attributes are one-hot encoded over the published vocabularies (Section 7.1) | Nothing is fitted on client rows, so nothing is released outside the accounted mechanism and nothing leaks from the test set or across clients |
+| Secure aggregation | A `SecureAggregator` interface with a pairwise-masking simulation, labelled as a simulation and not wired into training (Section 6.5) | The simulation fixes the interface that a real cryptographic backend would implement; it provides no protection |
+| Robust aggregation | Coordinate-wise median and trimmed mean, compared with weighted FedAvg under Byzantine clients (Section 6.6) | The robust rules ignore the reported row counts, because a sample-count weight would let an attacker claim a huge row count |
+| Baselines | Local-only models, a centralised MLP of the same architecture, centralised SVM, Random Forest and Decision Tree, and a majority-class predictor (Section 7.2) | Each Before / After row then says what federation gains or loses against one alternative on the same test rows |
+| Metrics | Accuracy, the precision, recall and F1 of the positive class, and the macro F1, with a majority-class reference next to every accuracy figure (Section 5.6) | The positive class is rare, so an accuracy alone can hide a model that rarely predicts it |
+| Evaluation protocol | One shared test set, the final round reported, reporting seeds 0 to 4 held out from all tuning, mean and sample standard deviation over five seeds (Sections 5.6 and 7.5) | No test-set selection happens, and every method is compared on the same rows and seeds |
+
+Two choices shape the rest of the report more than the others. Sample-weighted aggregation is the default, and the unweighted mean is kept as an ablation so that both can be measured on the same seeds (Section 8.6); neither gives a uniform gain on this benchmark. The privacy budget, the mechanism and the accountant are all choices of this repository; Chapter 6 states them and states the scope of the resulting guarantee, including the quantities it does not cover.
+
+## 4. System design
+
+### 4.1 Architecture
+
+The repository is one importable package, `src`, with two sub-packages and an experiment layer around them. `src/federated` holds the benchmark: the Adult loader and the optional FEMNIST and synthetic loaders (`datasets/`), partitions (`partition.py`), the model (`model.py`), local training (`client.py`), the Flower client and server apps (`client_app.py`, `server_app.py`), the aggregation strategy (`strategy.py`), the aggregation rules (`aggregation.py`), privacy (`privacy.py`), the in-process Flower driver (`inprocess.py`), the baselines (`baselines.py`), evaluation (`evaluation.py`), communication accounting (`communication.py`), attacks (`attacks.py`), the secure-aggregation simulation (`secure_agg.py`) and the run orchestration (`runner.py`). `src/common` holds configuration loading, seed derivation, metric helpers, the Before / After computation, result I/O and plotting. The experiment scripts under `experiments/` run the benchmark, build the generated tables and synchronise them into the documents. The diagram below is the generated system overview; the four architecture documents under [docs/architecture/](../architecture/01-system-overview.md) explain each diagram, list its assumptions and record the alternatives that were considered.
+
+<!-- BEGIN GENERATED: diagram_system_overview -->
+```mermaid
+flowchart TB
+    subgraph FED["Federated module, src/federated"]
+        Adult["UCI Adult loader"]
+        Part["Client partitions"]
+        Clients["Flower ClientApp x3"]
+        Server["Flower ServerApp<br/>and repository aggregation"]
+        FBase["Centralised and local-only baselines"]
+        SecAgg["Secure-agg simulation<br/>not wired in"]
+    end
+
+    subgraph COMMON["Shared utilities, src/common"]
+        Cfg["Config and seeding"]
+        IO["Result files and metrics"]
+        BA["Before / After and plotting"]
+    end
+
+    subgraph EXP["Experiment and reporting layer"]
+        RunF["Federated benchmark runner"]
+        Build["build_results"]
+        Sync["sync_docs"]
+        Docs["README, RESULTS, report,<br/>poster, slides"]
+    end
+
+    Adult --> Part
+    Part --> Clients
+    Server -->|"global weights"| Clients
+    Clients -->|"weights and scalars"| Server
+    Adult --> FBase
+
+    RunF --> Server
+    RunF --> FBase
+    RunF --> IO
+    Clients -.->|"uses"| Cfg
+    IO --> Build
+    BA --> Build
+    Build --> Sync
+    Sync --> Docs
+```
+<!-- END GENERATED: diagram_system_overview -->
+
+*Figure 1. System overview: the federated module, the shared utilities and the reporting pipeline. It shows module boundaries and data flow; it does not show timing or any result, and the secure-aggregation simulation is drawn but is not wired into training.*
+
+### 4.2 Interfaces
+
+**`ClientApp`.** A Flower client on the message API. It reads its partition identifier from its node configuration, loads only its own rows, trains with `train_local` and replies with one `ParametersRecord` (the updated weights) and one `MetricsRecord` (scalars only). It is stateless: it never reads or writes `context.state`, and its reply is a pure function of the global weights, the configuration record and its partition.
+
+**`ServerApp` and aggregation.** The server app uses the Flower `Driver` API to send round messages, receive replies and coordinate evaluation. `ConfigurableFedAvg` sorts replies by partition identifier, so the result does not depend on arrival order, and combines parameter arrays by the rule named in `federation.aggregation_rule`. With the `weighted` rule it performs sample-count-weighted averaging. Server-side evaluation on the shared test rows is the experimenter's measurement harness; the final round is reported, never the best round.
+
+**Aggregation functions.** `weighted_average`, `unweighted_average`, `coordinate_median` and `trimmed_mean` in `src/federated/aggregation.py` are pure NumPy functions over lists of parameter arrays, with float64 sums and validation of shapes and counts.
+
+**The in-process driver.** `InProcessGrid` in `src/federated/inprocess.py` implements Flower's `Driver` interface. It delivers each message synchronously to the real `ClientApp` object in the same process, and serializes messages to protobuf bytes and parses them back in both directions, so no Python object crosses the client boundary by reference. Flower's optional Ray-based simulation engine is supported by an opt-in path that has never completed a run on the development machine; its result is `[Target / TBD]`.
+
+**Partitions, baselines and attacks.** `make_partition` in `src/federated/partition.py` builds any of the five partitions from a dataset, the partition settings and a seed, and `partition_statistics` computes the per-client table of Section 7.2. Centralised baselines are registered by name with `register_baseline` in `src/federated/baselines.py`, and local-only training runs through `run_local_only`, so a new baseline is one decorated function. The update attacks of the robustness suite (`sign_flip`, `scale`, `gaussian_noise`) and the data attack `label_flip` are plain functions in `src/federated/attacks.py`.
+
+**`SecureAggregator`.** A protocol with two operations, mask one client's update and unmask the sum of the masked updates. Its only implementation, `PairwiseMaskingSimulator` in `src/federated/secure_agg.py`, is described in Section 6.5; it is a simulation, and the training loop does not call it.
+
+### 4.3 Design decisions
+
+The table records the main design decisions, the alternative that was considered for each, and the trade-off accepted.
+
+| Decision | Alternative considered | Trade-off accepted |
+|---|---|---|
+| `src` as the import package | A named distribution package such as `federated_privacy_adult` | Short imports and no rename during the draft phase; the name is generic and would need changing before any release on a package index |
+| In-process Flower execution with a `Driver` implementation | Flower's Ray simulation engine | Deterministic, fast and testable on one laptop, with messages still serialized; it does not exercise networking, scheduling of client processes or failures |
+| Stateless clients that rebuild the optimiser every round | Clients that keep momentum and local state across rounds | Reproducibility and independence from the execution engine; may cost some accuracy compared with stateful clients |
+| Replies sorted by partition identifier before aggregation | Aggregating in arrival order | The aggregate is bit-for-bit independent of message timing; nothing is lost, because FedAvg is order-free in exact arithmetic |
+| Server-side evaluation on the shared test rows, final round reported | Client-side evaluation on each client's own rows; reporting the best round | No un-noised statistic of a client's rows leaves the client, and no test-set selection happens; the per-round curves are logged for plots only |
+| Record-level DP per client, calibrated to a target ε over all rounds | Client-level DP with noise added at the server | A guarantee that each client can enforce on its own, without trusting the server to add noise; it does not hide a client's participation |
+| Data-independent scaling of continuous features | Mean and standard deviation fitted on training rows | Nothing is fitted, so nothing leaks from the test set or across clients and DP needs no extra release; possibly slightly worse conditioning than fitted scaling, which is available as `train_fitted` |
+| Age, race and sex as evaluation-only attributes | Using all fourteen attributes as inputs | The model never receives these attributes, and per-group reports remain possible; proxies such as `relationship` and `marital-status` remain inputs, so this is not a fairness intervention |
+| Generated documentation blocks | Hand-typed result tables | A reproduced number cannot drift between documents and a stale table fails CI; prose must describe results in words, which makes some sentences longer |
+
+## 5. Federated training
+
+Every setting in this chapter is chosen by this repository and is `[Assumption — not in paper]`; the values live in `configs/federated_adult.yaml` and `configs/federated_dp.yaml`, which are listed verbatim in Appendix A.
+
+### 5.1 Clients and partitions
+
+The primary split assigns the Adult training rows to three clients by workclass: *Private*; *Government* (Federal-gov, State-gov and Local-gov); and *Self-employed* (Self-emp-inc and Self-emp-not-inc). Rows with an unknown workclass, Without-pay or Never-worked belong to no client. The IID control uses the same client rows, shuffled with the run seed and dealt into three clients of equal size. Three further partitions are ablations: IID with client sizes matched to the workclass split (to separate the effect of size imbalance from the effect of distribution shift), label skew with Dirichlet-distributed class shares, and quantity skew with Dirichlet-distributed sizes. All clients are simulated domains of one public dataset; none is a real employer, agency or organisation. Every partition is a pure function of the dataset, the partition settings and the seed, and is built from training rows only.
+
+The workclass split was chosen because it produces the two kinds of heterogeneity that matter in practice at once. The Private client is several times larger than either of the others, so a sample-weighted average is dominated by it; and the three clients differ in their label rates and in the mix of occupations and education levels they contain, so a model fitted to one domain does not transfer perfectly to another. The IID control removes both effects while keeping the same rows, and the size-matched IID ablation removes only the second. Section 7.2 gives the generated row counts and label rates of each client.
+
+All methods share one test set: the 16,281 rows of `adult.test`, which belong to no client. The per-client accuracy of a model is its accuracy on the test rows of each workclass domain, and the *per-client fairness gap* is the largest minus the smallest of the three. Test rows with a workclass that belongs to no client are part of the overall test accuracy but of no domain.
+
+### 5.2 Client model and local training
+
+The model is a small multilayer perceptron with two hidden layers of 128 and 64 ReLU units and one logit per class, without batch normalisation (Opacus needs per-sample gradients, and batch normalisation mixes samples). Each round, each client runs one local epoch of minibatch SGD with batch size 64, learning rate 0.01 and momentum 0.9, starting from the global weights, with a cross-entropy loss. The optimiser, including its momentum buffer, is rebuilt every round, so clients carry no state from round to round; this keeps every reply a pure function of its inputs and makes runs identical across execution engines. Training runs for 20 rounds; every client participates in every round.
+
+The input encoding is fixed before any data are read. Categorical attributes are one-hot encoded over the vocabularies published with the dataset, with one extra column for a missing value, and continuous attributes are divided by constants from YAML (after a `log1p` for the two capital columns), so no statistic is fitted on any client's rows. Section 7.1 lists the role and encoding of every attribute. The same encoding and the same network are used by the local-only models and by the centralised MLP, so the differences between these methods come from what data each model sees and how it is trained, not from the model.
+
+### 5.3 Sample-weighted FedAvg and the other aggregation rules
+
+In round $t$ the server sends the global weights $\theta^{t}$ to each of the $N$ clients. Client $k$, holding $n_k$ training rows, trains locally from $\theta^{t}$ and returns $\theta_k^{t+1}$ together with $n_k$. This implementation uses sample-weighted FedAvg, so that a client's influence matches its data, and keeps the unweighted mean as an ablation:
+
+$$
+\theta^{t+1} = \frac{1}{N} \sum_{k=1}^{N} \theta_k^{t+1} \qquad \text{(unweighted mean, kept as an ablation)}
+$$
+
+$$
+\theta^{t+1} = \sum_{k=1}^{N} \frac{n_k}{\sum_{j=1}^{N} n_j}\, \theta_k^{t+1} \qquad \text{(sample-weighted FedAvg, used here)}
+$$
+
+The two agree only when all clients hold the same number of rows. On the workclass split the client sizes differ by a factor of about six, so the choice matters. The weighted rule is the default; the unweighted rule is the ablation `aggregation_suite`. Both are pure functions that sort replies by client identifier before summing, so the result does not depend on the order in which replies arrive. `tests/test_federated_aggregation.py` checks both against hand-computed examples and checks that they coincide for equal sizes and differ otherwise.
+
+Two further rules exist for the robustness suite of Section 6.6. The *coordinate-wise median* takes, for every parameter separately, the median of the clients' values. The *coordinate-wise trimmed mean* with fraction $\beta$ sorts the clients' values of every parameter, drops the $\lfloor \beta N \rfloor$ smallest and largest, and averages the rest. Both ignore the reported row counts, for the reason given in Section 6.6. All four rules are selected by the single key `federation.aggregation_rule`, so a new rule is a new pure function and one more accepted value of that key.
+
+### 5.4 The Flower apps and one training round
+
+A round runs through the interfaces of Section 4.2 in a fixed order. The `ServerApp` creates the round messages; each message carries the current global weights in a `ParametersRecord` and the training configuration in a `ConfigsRecord`. The `InProcessGrid` serializes every message to protobuf bytes, parses it back and hands it to the `ClientApp` of the addressed partition. The client loads its own rows, trains as described in Section 5.2 (with DP-SGD when a privacy condition is active; Section 6.1), and replies with the new weights and a `MetricsRecord` of scalars: its partition identifier, its row count `num-examples`, its step count, sampling rate, noise multiplier, achieved ε, δ and update norm, and, without DP only, its training loss and its count of empty batches (Section 6.3 lists what a DP client sends). The driver serializes the reply in the other direction, the strategy records message bytes in the communication ledger, sorts the replies by partition identifier and aggregates them, and the server evaluates the new global model on the shared test rows.
+
+<!-- BEGIN GENERATED: diagram_federated_detail -->
+```mermaid
+flowchart TB
+    Adult["UCI Adult files"]
+    Part["Workclass or IID partition"]
+
+    subgraph CLIENT["One client, client_app.py - repeated for each of three"]
+        Rows["Own training rows"]
+        Local["Local SGD, one epoch"]
+        Clip["Per-sample clipping"]
+        Noise["Gaussian noise,<br/>Poisson batches"]
+        Acct["RDP accountant"]
+        Reply["Reply message"]
+        Stay["Never sent: rows, labels,<br/>gradients, DP loss"]
+        CEval["Own-row evaluation<br/>off by default"]
+    end
+
+    Grid["InProcessGrid<br/>protobuf round trip"]
+
+    subgraph SERVER["Server side, server_app.py"]
+        Strategy["ConfigurableFedAvg"]
+        Agg["Weighted FedAvg"]
+        GlobalM["Global model"]
+        Ledger["Communication ledger"]
+        EvalFn["Server-side evaluation"]
+        TestSet["Shared public test set"]
+    end
+
+    Adult --> Part
+    Part -->|"rows for this client"| Rows
+    GlobalM -->|"weights and config"| Grid
+    Grid -->|"train message"| Local
+    Rows --> Local
+    Local -->|"DP on"| Clip
+    Clip --> Noise
+    Noise --> Acct
+    Acct --> Reply
+    Local -->|"DP off"| Reply
+    Local -.- Stay
+    Grid -.->|"not sent"| CEval
+    Reply -->|"weights, num-examples, scalars"| Grid
+    Grid --> Strategy
+    Strategy -->|"sorted by partition id"| Agg
+    Agg --> GlobalM
+    Strategy --> Ledger
+    GlobalM --> EvalFn
+    TestSet --> EvalFn
+```
+<!-- END GENERATED: diagram_federated_detail -->
+
+*Figure 2. Federated detail: one client's local training with optional DP, the in-process driver with protobuf round trips, and the server-side strategy, aggregation and evaluation. It shows the code path of one round; it does not show timing or any result.*
+
+Client-side evaluation is switched off (`federation.fraction_evaluate: 0`) for every condition, with and without DP. Evaluating the global model on a client's own training rows would release an un-noised statistic of those rows, and Section 6.4 records that an earlier version did exactly that. A client that replies with an error stops the run (`ClientFailure` in `src/federated/strategy.py`) rather than being silently dropped, because a round with a missing client would no longer be the protocol that the configuration describes.
+
+### 5.5 Communication accounting
+
+The communication ledger in `src/federated/communication.py` counts the serialized size of the parameter payload as Flower carries it, using `ParametersRecord.count_bytes` for each array and its key. Downlink traffic is counted once per receiving client for every message that carries the global model, and uplink traffic is the parameters record of each training reply. Configuration and metric records are counted separately, so the parameter payload stays comparable with the textbook figure of two transfers per client per round of the full parameter vector. Protocol framing (gRPC, protobuf headers, TLS) is not counted. Because client-side evaluation is off, the reported cost is training traffic only, and with every client training in every round the downlink equals the uplink.
+
+The ledger is cumulative over rounds and is written to the per-round result files, so the generated tables report the total bytes at the final round and the per-run figures plot the cumulative traffic against the round. Every method that never exchanges a model (the local-only models and all centralised baselines) has a communication cost of zero, and DP changes the content of the messages but not their size. The communication column of the generated tables is therefore informative mainly as an absolute cost and as the baseline for any future compression study (Section 13).
+
+### 5.6 Evaluation protocol
+
+For each reporting seed $s \in \{0, 1, 2, 3, 4\}$ every method and every condition (local-only, the centralised baselines, weighted FedAvg on both splits, the three DP budgets and every ablation) is run once, and all of them are evaluated by the same code on the same shared test rows. The workclass split is identical for every seed; the IID control and the stochastic parts of training (initial weights, minibatch order, DP noise) depend on the seed. The global model of a federated run is evaluated by the server after every round, and the final round is reported; the per-round values are logged for the convergence curves only and never drive a choice.
+
+The metrics are accuracy, the precision, recall and F1 of the positive class (`>50K`), the macro F1 over both classes, the per-client accuracy and F1 with the per-client fairness gap, the per-group accuracy, predicted-positive rate and true-positive rate by sex, race and age band, the communication cost and the achieved ε. A majority-class predictor is reported next to every accuracy figure, because about 24% of the rows are positive and an accuracy alone can hide a model that rarely predicts the positive class. Settings were chosen on a validation split carved from the training rows with development seeds 100 and 101, never on the test set or on the reporting seeds. The reported value is the mean and sample standard deviation of the five per-seed values.
+
+## 6. Privacy and robustness
+
+Every setting in this chapter is chosen by this repository and is `[Assumption — not in paper]`. The privacy settings live in the `dp` block of `configs/federated_adult.yaml` and, for the extended study, in `configs/federated_dp.yaml`; the robustness settings live in the `robustness` block (Appendix A).
+
+### 6.1 The differential-privacy mechanism
+
+Inside each client's local training the code runs DP-SGD through Opacus. Every row joins a batch independently with probability $q$ (Poisson sampling); each per-example gradient $g_i$ is clipped to norm $C$; Gaussian noise is added to the sum; and the result is normalised by the expected batch size before the momentum SGD step:
+
+$$
+\bar{g}_i = g_i \cdot \min\!\Big(1, \frac{C}{\lVert g_i \rVert_2}\Big), \qquad
+\tilde{g} = \frac{1}{q\, n_k} \Big( \sum_{i \in \mathcal{B}} \bar{g}_i + \mathcal{N}\big(0, \sigma_k^{2} C^{2} I\big) \Big), \qquad
+v \leftarrow \mu v + \tilde{g}, \quad \theta \leftarrow \theta - \eta\, v .
+$$
+
+The clipping norm is $C = 2$ in the locked sweep, $\delta = 10^{-5}$, and $\sigma_k$ is the client's noise multiplier. A step whose Poisson batch is empty is still executed as a noise-only step, exactly as the analysis assumes, so the number of executed steps always equals the number of steps the accountant is charged for.
+
+The momentum update and the rebuilding of the optimiser every round are post-processing of the noisy gradients and do not change the privacy analysis. The server never adds noise; each client enforces its own guarantee, so the bound holds whatever the server does with the weights it receives, as long as the server only observes them (Section 6.3).
+
+### 6.2 Accounting and calibration
+
+With batch size $B$ and $E$ local epochs, client $k$ uses the sampling rate $q_k = 1 / \lceil n_k / B \rceil$ and takes $E \lceil n_k / B \rceil$ steps per round, so after $R$ rounds it has taken $T_k = R\, E\, \lceil n_k / B \rceil$ steps. Its privacy loss is computed with the Rényi DP accountant over all $T_k$ steps of all rounds, $\varepsilon_k = \text{RDP}(\sigma_k, q_k, T_k, \delta)$. In the default `target_epsilon` mode, $\sigma_k$ is the smallest noise multiplier, found by binary search, for which $\varepsilon_k$ does not exceed the target after the last round; each client therefore spends the target budget over the 20 rounds. In `fixed_noise` mode, used in the extended study, $\sigma$ is given and the resulting ε is reported. The reported ε of a run is the maximum over clients.
+
+The locked sweep is ε in {1, 3, 8, no noise}. The extended study in `configs/federated_dp.yaml` adds a finer grid (values below 1, between 1 and 8, and above 8), three alternative clipping norms at ε = 3 and three fixed noise multipliers. Because the clients differ in size, they differ in sampling rate and step count, and so a client calibrated to the same target ε receives a different noise multiplier from the others; for the same reason, one fixed noise multiplier gives different ε values on the workclass split and on the IID control. The extended table in Section 8.5 shows both effects.
+
+### 6.3 What is released and what the guarantee covers
+
+In the words of `GUARANTEE` in `src/federated/privacy.py`, the guarantee is record-level (ε, δ)-DP of each client's training rows with respect to the sequence of model updates that client sends (and post-processing of them), against an honest-but-curious server, for that run alone. Because clients hold disjoint rows, the same bound holds for any single row in the federation. It does **not** cover client-level (user-level) privacy, that is, hiding whether a whole client took part; hyperparameter tuning; the row count `num-examples` that each client sends in the clear for weighted averaging and the quantities derived from it (sampling rate, step count, noise multiplier and ε, which all reveal a coarsening of $n_k$); the scaling statistics in the optional `train_fitted` mode; or the joint release of several DP runs on the same rows, whose budgets add up. The benchmark itself publishes many runs on the same rows, which is acceptable for a public dataset and would not be acceptable for private data. The generated table lists every quantity that leaves a DP client:
+
+<!-- BEGIN GENERATED: privacy_released_quantities -->
+| Quantity leaving a DP client | Covered by the (epsilon, delta) guarantee | Note |
+|---|---|---|
+| `model weights` | covered | the output of DP-SGD; the quantity the (epsilon, delta) bound is about |
+| `update-norm` | covered | post-processing of the sent weights and the public global weights |
+| `num-examples` | NOT covered | exact count of the client's training rows, sent in the clear for weighted FedAvg |
+| `partition-id` | not data-dependent | client index assigned by the simulation; says nothing about any row |
+| `epsilon` | NOT covered | computed from the sample rate and step count, so it reveals ceil(n / batch_size) |
+| `delta` | not data-dependent | a public setting from YAML |
+| `noise-multiplier` | NOT covered | in target_epsilon mode calibrated from the client's sample rate (depends on n) |
+| `sample-rate` | NOT covered | 1 / ceil(n / batch_size): depends on the row count n |
+| `steps` | NOT covered | local_epochs * ceil(n / batch_size): depends on the row count n |
+<!-- END GENERATED: privacy_released_quantities -->
+
+*Table. Every quantity a DP client sends and whether the (ε, δ) guarantee covers it. It describes the protocol as implemented; it is not a proof and does not cover attacks beyond an honest-but-curious server.*
+
+The trust-boundary diagram below draws the same information as a picture: what stays inside a client, what crosses from the server to the client, and what crosses from the client to the server under DP, with the coverage of each quantity.
+
+<!-- BEGIN GENERATED: diagram_trust_boundary -->
+```mermaid
+flowchart LR
+    subgraph CLIENT["Client k - raw data never crosses this boundary"]
+        Rows["Training rows"]
+        Prot["age, race, sex<br/>evaluation-only"]
+        XY["Features and labels"]
+        PSG["Per-sample gradients"]
+        Loss["Training loss under DP"]
+        Secret["Client-held DP seed"]
+        CEval["Own-row evaluation, off"]
+        Train["Local training"]
+    end
+
+    subgraph DOWN["Crosses down, server to client"]
+        DW["Global model weights"]
+        DC["Training config record"]
+    end
+
+    subgraph UP["Crosses up under DP, client to server"]
+        UW["Model weights<br/>covered"]
+        UN["update-norm<br/>covered"]
+        UNum["num-examples<br/>NOT covered"]
+        UAcct["epsilon, noise-multiplier,<br/>sample-rate, steps<br/>NOT covered"]
+        UPub["partition-id, delta<br/>not data-dependent"]
+    end
+
+    subgraph SERVER["Honest-but-curious server"]
+        Agg["Weighted FedAvg"]
+        Eval["Server-side evaluation"]
+        Test["Public test rows"]
+    end
+
+    Rows --> XY
+    Rows -.-> Prot
+    XY --> Train
+    Train --> PSG
+    Train --> Loss
+    Secret --> Train
+    DW --> Train
+    DC --> Train
+    Train --> UW
+    Train --> UN
+    Train --> UNum
+    Train --> UAcct
+    Train --> UPub
+    UW --> Agg
+    UN --> Agg
+    UNum --> Agg
+    UAcct --> Agg
+    UPub --> Agg
+    Agg --> DW
+    Agg --> Eval
+    Test --> Eval
+```
+<!-- END GENERATED: diagram_trust_boundary -->
+
+*Figure 3. Trust boundary: what stays inside a client, what crosses down, and what crosses up under DP with its coverage by the guarantee. It assumes an honest-but-curious server; it does not show a malicious server, membership inference or attacks on the sampler. See [the trust-boundary document](../architecture/03-trust-boundary.md).*
+
+The uncovered quantities are not an oversight that a later version could simply remove. Weighted FedAvg needs each client's row count, and the accountant's inputs follow from it; a deployment that wanted to hide the counts would have to round or noise them, or use the unweighted rule and give up sample weighting. The table is therefore also a checklist: any change to what a client sends should add a row to it.
+
+### 6.4 Randomness and the privacy defects found and fixed
+
+**Randomness.** DP noise and Poisson sampling are drawn from a seeded pseudo-random generator. The seed is derived from a client-held secret in the client's node configuration that never appears in any message, so the server cannot regenerate a client's noise from what it receives. The benchmark harness fixes that secret deterministically so that runs are reproducible, which is acceptable for research on public data and not acceptable for a deployment; without a configured secret the client falls back to operating-system entropy. The randomness is also independent across ε settings and splits of the same seed. Opacus `secure_mode` is off, so floating-point attacks on the Gaussian sampler are not mitigated; this is a research simulation, not a deployment-grade implementation.
+
+**Privacy defects found and fixed before publication.** Four defects in the privacy protocol were found and fixed before any reporting-seed result was published. (1) The DP noise and Poisson sample were shared across the ε settings of one seed, so two published runs could have been combined to cancel the noise; every run now has independent randomness. (2) DP clients released an un-noised training loss and an accuracy on their own training rows; client-side evaluation is now off for every condition, and the loss is not sent under DP. (3) An empty Poisson batch was skipped instead of taking a noise-only step; it now takes the step. (4) The DP randomness was derived from the run seed that travels in the server's training message, so a server that knew the derivation could have regenerated a client's noise; it is now derived from the client-held secret described above. The first three were found by a separate internal review pass and the fourth while the trust-boundary diagram was being drawn; no outside party has reviewed the code. They are listed here as evidence of what a privacy review of federated code has to look for.
+
+During development, a sanity check on validation data showed that an absurdly large noise multiplier collapses accuracy below the majority-class rate, which confirms that the noise is really applied; `tests/test_federated_privacy.py` checks the same effect on a small balanced synthetic task, where such a noise multiplier brings accuracy down to about chance.
+
+### 6.5 Secure aggregation: interface and simulation
+
+The repository provides a `SecureAggregator` interface (mask one update, unmask the sum) and a `PairwiseMaskingSimulator` that shows the arithmetic of pairwise additive masking: each pair of clients shares a mask that one adds and the other subtracts, so each masked update looks random while the masks cancel in the sum; for the weighted case each client sends a masked $n_k \theta_k$ and a masked $n_k$. Every mask is derived from one shared seed known to the whole process, and there is no key agreement, no dropout recovery, no authenticated channel, no finite-field arithmetic and no homomorphic encryption. **It is not cryptography and it is not wired into the training loop.** In the federated runs individual updates and row counts reach the server in the clear, and the trust-boundary diagram says so. `tests/test_federated_secure_agg.py` checks that the masks cancel in the weighted sum, that an individual masked update is far from the raw one, and that the simulator is labelled as not secure.
+
+The simulation is there to fix the interface, not to provide protection. A real backend would have to replace the shared seed with pairwise key agreement, work in a finite field so that masking is exact, recover from clients that drop out between masking and unmasking, and be measured for its cost in bytes and time. It would also interact with the robust rules of Section 6.6, which need to see individual updates that secure aggregation is designed to hide.
+
+### 6.6 Robust aggregation under attack
+
+The robustness suite partitions the client rows IID into ten clients, two of which are Byzantine. The default attack is a sign flip: the attacker trains honestly and then sends $\theta^{t} - (\theta_k - \theta^{t})$, the negated update. Scaling, Gaussian-noise and label-flip attacks are implemented and configurable. Three aggregation rules are compared under attack: weighted FedAvg, the coordinate-wise median and the coordinate-wise trimmed mean, whose trimming fraction of 0.2 was set by principle to be at least the fraction of Byzantine clients. The robust rules ignore `num-examples`, because a sample-count weight would let an attacker claim a huge $n_k$. Differential privacy is not a defence against poisoning, and no DP is used in this suite.
+
+The suite is deliberately small and its threat model is narrow. The attackers are fixed clients chosen by index, they do not adapt to the aggregation rule, and they make up a fifth of an IID federation in which every honest client holds a representative sample. Under these conditions a sign flip is a weak attack, and Section 8.6 reports that the benchmark does not separate the robust rules convincingly. The suite is a harness in which stronger attacks can be measured on the same seeds, not evidence that any rule is robust in general.
+
+## 7. Datasets and experimental setup
+
+The dataset cards are in [data/README.md](../../data/README.md); this chapter summarises them and states the protocol.
+
+### 7.1 Primary dataset: UCI Adult / Census Income
+
+The primary dataset of this benchmark is **UCI Adult**, also known as **Census Income**, from the UCI Machine Learning Repository. It was extracted by Barry Becker from the **1994** U.S. Census database and donated to the repository on **1996-04-30** (Becker and Kohavi, 1996; DOI 10.24432/C5XW20). Records were extracted under the conditions `((AAGE>16) && (AGI>100) && (AFNLWGT>1) && (HRSWK>0))`. Its licence is Creative Commons Attribution 4.0 International (**CC BY 4.0**). The canonical source is [http://archive.ics.uci.edu/ml/datasets/Adult](http://archive.ics.uci.edu/ml/datasets/Adult). The dataset has **48,842** rows, split by its publishers into **32,561** training rows (`adult.data`) and **16,281** test rows (`adult.test`). The task, as printed by UCI, is to predict whether a person's income is over $50,000 a year; the target is binary, `>50K` versus `<=50K`, and about 24% of rows are positive. The 14 attributes are age, workclass, fnlwgt, education, education-num, marital-status, occupation, relationship, race, sex, capital-gain, capital-loss, hours-per-week and native-country, and the dataset has missing values (written `?`).
+
+The data are downloaded by `make data` (which runs `data/download_adult.py`) from the canonical UCI host into `data/adult/`, which is git-ignored, and verified against SHA-256 pins recorded on first use because UCI publishes no checksums. The dataset is never committed. The loader asserts the exact row counts, removes the trailing period of the test labels and decodes every column against the published schema; the one-hot vocabularies are constants taken from that schema, not from the data.
+
+Adult was chosen because it is public, small enough to run 20 rounds over five seeds on a laptop, has a natural attribute (workclass) that splits it into domains of different size and label rate, and has a long history as a tabular benchmark. It is also a dataset with well-known limitations: it is a 1994 extract, it encodes the income distribution and the categories of its time, and it is not a fairness certification dataset. Section 10 returns to these limitations. The choice of Adult, and everything built on it below, is `[Assumption — not in paper]`.
+
+The role of each attribute:
