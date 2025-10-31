@@ -18,6 +18,10 @@ venv/
 .vscode/
 
 # Data: never commit downloaded or generated datasets.
+# Generators, download scripts, checksums and tiny test fixtures are committed instead.
+data/cache/
+data/adult/
+data/femnist/
 data/synthetic/*.csv
 data/synthetic/*.npz
 !data/synthetic/samples/
