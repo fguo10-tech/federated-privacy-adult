@@ -1,4 +1,4 @@
-# Federated learning with differential privacy on UCI Adult: a reference implementation with a Before / After comparison
+# Federated leraning with differential privacy on UCI Adult: a reference implementation with a Before / After comparison
 
 The federated-privacy-adult contributors
 
