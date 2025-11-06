@@ -946,3 +946,261 @@ Unweighted relative to weighted — Accuracy: Delta +0.0031 (+0.4%); F1 (class >
 **Robustness to Byzantine clients** — source label: [Reproduced]. IID partition of the client rows into 10 clients of which 2 send poisoned updates; no DP. Differential privacy is not a defence against poisoning.
 
 | Variant | Accuracy (fraction) | F1 (class >50K) (fraction) | Precision (class >50K) (fraction) | Recall (class >50K) (fraction) | Per-client fairness gap (accuracy) (fraction) |
+|---|---|---|---|---|---|
+| Weighted FedAvg, no attacker | 0.8443 ± 0.0019 | 0.6455 ± 0.0080 | 0.6985 ± 0.0081 | 0.6003 ± 0.0169 | 0.0745 ± 0.0041 |
+| Weighted FedAvg under attack (sign flip) | 0.8412 ± 0.0007 | 0.6370 ± 0.0061 | 0.6927 ± 0.0084 | 0.5900 ± 0.0162 | 0.0768 ± 0.0031 |
+| Coordinate-wise median under attack (sign flip) | 0.8432 ± 0.0014 | 0.6446 ± 0.0083 | 0.6938 ± 0.0094 | 0.6023 ± 0.0201 | 0.0758 ± 0.0027 |
+| Trimmed mean under attack (sign flip) | 0.8430 ± 0.0013 | 0.6441 ± 0.0076 | 0.6935 ± 0.0092 | 0.6017 ± 0.0187 | 0.0747 ± 0.0042 |
+<!-- END GENERATED: ablations -->
+
+**Weighted versus unweighted aggregation.** The weighted rule is the default. It is not uniformly better on this benchmark. The unweighted mean, kept as an ablation, has a slightly higher accuracy and a smaller per-client fairness gap, while the weighted rule has a higher F1 and recall with a much smaller spread across seeds. A plausible explanation is the composition of the clients: the weighted rule gives most of the weight to the large Private client, whose label rate is the lowest, so the global model leans towards that domain; the unweighted rule gives the two smaller clients with higher label rates more influence, which helps on their test rows and shifts precision against recall. The weighted rule is the default because it gives each client an influence that matches its data and is the standard FedAvg estimator, not because it gives a measured accuracy gain on this benchmark.
+
+**Partitions.** All four other partitions have a higher accuracy than the workclass split, while their F1 is similar except under label skew; the IID partition with sizes matched to the workclass clients is about as good as the equal-size IID control, which suggests that the accuracy cost on the workclass split comes from the shift in the distribution between domains rather than from the size imbalance. Label skew lowers F1 and recall and raises their variance.
+
+**Robustness.** With two sign-flipping clients out of ten, weighted FedAvg loses only a little accuracy relative to no attack, and the coordinate-wise median and the trimmed mean recover most of that loss. The differences between the three rules under attack are of the order of the seed-to-seed spread. This attack is weak in this setting, because eight honest clients with IID data outweigh two negated updates, and the benchmark does not separate the robust rules convincingly. A stronger attack (scaling, or more attackers) is configurable and `[Target / TBD]`.
+
+### 8.7 Per-group results
+
+<!-- BEGIN GENERATED: per_group -->
+Dataset: UCI Adult / Census Income (1994 U.S. Census extraction; 48,842 rows; workclass clients Private / Government / Self-employed plus IID control)
+
+Source label: [Reproduced]. Sex, race and age are evaluation-only attributes: they are never model inputs for any method. Rows are groups of the shared test set; the federated columns use the workclass clients. Mean ± sample standard deviation across seeds. Small groups (a few hundred rows) are noisy. A gap row is the largest minus the smallest group value. Differences between groups reflect, among other things, different base rates of the >50K label in the 1994 data; they are descriptive and are not a fairness certification.
+
+| Attribute | Group | Test rows | Accuracy — Centralised MLP (upper bound) | Predicted >50K rate — Centralised MLP (upper bound) | Accuracy — Weighted FedAvg (no DP) | Predicted >50K rate — Weighted FedAvg (no DP) | Accuracy — Weighted FedAvg + DP (ε = 3) | Predicted >50K rate — Weighted FedAvg + DP (ε = 3) |
+|---|---|---|---|---|---|---|---|---|
+| sex | Female | 5,421 | 0.9229 ± 0.0012 | 0.0791 ± 0.0077 | 0.9161 ± 0.0016 | 0.0975 ± 0.0067 | 0.9171 ± 0.0046 | 0.0818 ± 0.0150 |
+| sex | Male | 10,860 | 0.8098 ± 0.0017 | 0.2482 ± 0.0041 | 0.7979 ± 0.0021 | 0.2918 ± 0.0202 | 0.7955 ± 0.0062 | 0.2816 ± 0.0224 |
+| race | Amer-Indian-Eskimo | 159 | 0.9069 ± 0.0103 | 0.0943 ± 0.0160 | 0.8730 ± 0.0136 | 0.1308 ± 0.0233 | 0.8906 ± 0.0084 | 0.1182 ± 0.0157 |
+| race | Asian-Pac-Islander | 480 | 0.8404 ± 0.0038 | 0.2375 ± 0.0061 | 0.8183 ± 0.0040 | 0.2821 ± 0.0222 | 0.8108 ± 0.0076 | 0.2787 ± 0.0318 |
+| race | Black | 1,561 | 0.9093 ± 0.0015 | 0.0832 ± 0.0027 | 0.8994 ± 0.0024 | 0.1092 ± 0.0087 | 0.9022 ± 0.0045 | 0.0997 ± 0.0129 |
+| race | Other | 135 | 0.8800 ± 0.0062 | 0.0978 ± 0.0062 | 0.9052 ± 0.0097 | 0.1348 ± 0.0097 | 0.8844 ± 0.0213 | 0.1170 ± 0.0253 |
+| race | White | 13,946 | 0.8398 ± 0.0013 | 0.2045 ± 0.0049 | 0.8299 ± 0.0018 | 0.2404 ± 0.0163 | 0.8284 ± 0.0061 | 0.2278 ± 0.0202 |
+| age_band | 17-24 | 2,862 | 0.9815 ± 0.0003 | 0.0153 ± 0.0012 | 0.9796 ± 0.0028 | 0.0175 ± 0.0039 | 0.9811 ± 0.0033 | 0.0150 ± 0.0041 |
+| age_band | 25-34 | 4,098 | 0.8664 ± 0.0019 | 0.1495 ± 0.0041 | 0.8574 ± 0.0021 | 0.1711 ± 0.0121 | 0.8571 ± 0.0050 | 0.1573 ± 0.0150 |
+| age_band | 35-44 | 4,042 | 0.7997 ± 0.0031 | 0.2749 ± 0.0076 | 0.7868 ± 0.0043 | 0.3148 ± 0.0218 | 0.7869 ± 0.0044 | 0.2962 ± 0.0221 |
+| age_band | 45-54 | 2,918 | 0.7863 ± 0.0023 | 0.2959 ± 0.0051 | 0.7761 ± 0.0019 | 0.3491 ± 0.0172 | 0.7733 ± 0.0053 | 0.3273 ± 0.0241 |
+| age_band | 55-64 | 1,610 | 0.8007 ± 0.0021 | 0.2345 ± 0.0066 | 0.7872 ± 0.0057 | 0.2968 ± 0.0250 | 0.7842 ± 0.0124 | 0.2925 ± 0.0327 |
+| age_band | 65-90 | 751 | 0.8293 ± 0.0033 | 0.1539 ± 0.0040 | 0.8013 ± 0.0105 | 0.2352 ± 0.0264 | 0.7864 ± 0.0279 | 0.2538 ± 0.0496 |
+| sex | max − min gap |  | 0.1131 ± 0.0021 | 0.1690 ± 0.0072 | 0.1182 ± 0.0015 | 0.1943 ± 0.0139 | 0.1216 ± 0.0035 | 0.1998 ± 0.0114 |
+| race | max − min gap |  | 0.0739 ± 0.0020 | 0.1563 ± 0.0037 | 0.0886 ± 0.0051 | 0.1729 ± 0.0156 | 0.0929 ± 0.0069 | 0.1808 ± 0.0190 |
+| age_band | max − min gap |  | 0.1952 ± 0.0023 | 0.2806 ± 0.0047 | 0.2035 ± 0.0022 | 0.3317 ± 0.0143 | 0.2145 ± 0.0135 | 0.3123 ± 0.0201 |
+<!-- END GENERATED: per_group -->
+
+Sex, race and age are never model inputs, but every model's accuracy and predicted-positive rate differ between groups. Differences in predicted-positive rates largely track the different base rates of the `>50K` label in the 1994 data, and accuracy is higher in groups where the label is rarer because predicting the majority class is easier there. Federated FedAvg tends to predict the positive class more often than the centralised MLP across groups, and its gaps between groups are similar to or slightly larger than the centralised model's. The groups of a few hundred rows are noisy. This table is descriptive and is not a fairness certification.
+
+### 8.8 Failure cases and what was not run
+
+| Item | Status |
+|---|---|
+| Federated MLP versus tree baselines | The tree baselines are better on accuracy and F1 |
+| F1 of the positive class under DP | Lower than without DP at every budget of the locked sweep |
+| Utility at the smallest ε in the extended grid | Accuracy falls to about (IID control) or below (workclass clients) the majority-class rate |
+| Per-client fairness gap of the federated model | Larger than that of the centralised MLP |
+| Separation of the robust aggregation rules | Not shown by the sign-flip attack with two of ten clients |
+| Stronger attacks (scaling, more attackers, backdoor) | Configurable or planned; not run; `[Target / TBD]` |
+| Client-level differential privacy | Not implemented; `[Target / TBD]` |
+| Ray simulation engine | Not completed on the development machine; `[Target / TBD]` |
+| FEMNIST | Reader only; no run; `[Target / TBD]` |
+| Real secure aggregation | Not implemented; simulation only; `[Target / TBD]` |
+
+## 9. Discussion: what the results show and when the methods apply
+
+This chapter turns the measured results into applicability conditions and selection guidance. Each piece of guidance is stated next to the measured fact it rests on, and none of it extends beyond the documented conditions: Adult, three simulated clients, one model family and record-level privacy.
+
+### 9.1 What the results show and when the methods apply
+
+On the workclass clients, weighted FedAvg is more accurate than the clients' own local-only models and less accurate than the centralised Random Forest and Decision Tree. With differential privacy, accuracy changes little at ε = 8 and ε = 3 and drops more at ε = 1, and F1 is lower at all three budgets. The tables in Sections 8.3 and 8.5 give the values. These measurements suggest the following applicability conditions.
+
+- **When the data cannot be pooled.** Federated averaging lets three unequal clients reach a model whose accuracy is clearly higher than any of them reaches alone, and close to a centralised model of the same architecture. A group of data holders who cannot pool their rows gains from federation relative to training alone.
+- **When the data can be pooled and accuracy is what matters.** The centralised tree models are more accurate than any MLP here, federated or centralised. A user who can pool Adult-like tabular data and needs the highest accuracy should prefer a centralised Random Forest or Decision Tree; the MLP was chosen because it can be trained federatedly with DP-SGD, not because it is the best model for Adult.
+- **Choosing ε.** On the workclass clients, record-level DP-SGD at ε = 8 and ε = 3 per client over 20 rounds leaves accuracy within the seed-to-seed spread, ε = 1 costs clearly more, and budgets well below 1 cost a lot. A user who needs the F1 of the positive class should expect a cost at every budget in the locked sweep, not only at ε = 1.
+- **Choosing the aggregation rule.** The weighted rule and the unweighted mean have different trade-offs on this benchmark: the unweighted mean has a slightly higher accuracy and a smaller per-client fairness gap, and the weighted rule has a higher F1 and recall with a smaller spread across seeds. Neither gives a uniform gain, and the choice should follow the user's goal.
+- **When some clients may be malicious.** With two sign-flipping clients out of ten IID clients, the median and the trimmed mean recover most of the small accuracy loss of weighted FedAvg, but the differences are of the order of the seed-to-seed spread. A user who expects poisoning should treat the robustness suite as a starting harness and test the attack they actually fear.
+
+These results do not cover privacy beyond the stated record-level guarantee, real cross-organisational federations, or accuracy relative to the best available models. The small accuracy cost of DP at the larger budgets on Adult is partly a property of the dataset (many rows per client, a simple decision boundary, a model with few parameters) and should not be extrapolated to image or text data or to small clients. The locked sweep {1, 3, 8} was only partly informative about where privacy becomes expensive: it shows a cost at ε = 1 on the workclass clients, but not how steeply utility falls below that; the extended grid was needed for that, and it shows the collapse at the smallest budgets.
+
+The per-client fairness gap shows a cost of federation that the overall accuracy hides. The federated model is less even across the three domains than the centralised one, and the weighted rule, by following the largest client, is less even than the unweighted rule. Which is preferable depends on whether the goal is accuracy over the pooled population or service to each participant, and this is a policy decision that a benchmark can inform but not make.
+### 9.2 Privacy: what the guarantee means in practice
+
+The privacy result has two parts that are easy to conflate. The first is the utility cost, which the tables measure: how much accuracy and F1 the federated model gives up at each budget. The second is the scope of the guarantee, which no table measures: what the stated ε protects and what it does not. A user who reads "ε = 3" next to an accuracy within the spread of the non-private run might conclude that strong privacy is nearly free on this benchmark. That conclusion would be too broad. The ε of this repository is record-level, per client and per run; it leaves each client's row count and the quantities derived from it unprotected (Section 6.3); it does not hide which clients took part; and it does not account for the many runs the benchmark publishes on the same rows. On private data, every one of these gaps would need a decision before a budget could be quoted to the people whose rows are used.
+
+The defects listed in Section 6.4 make the same point from the other side. None of them would have changed an accuracy number, and all of them would have weakened or voided the guarantee: shared noise across published runs, un-noised statistics sent next to the noisy weights, a skipped noise step, and noise that the server could regenerate. A privacy review of federated code therefore has to look at what leaves the client and where the randomness comes from, not only at the accountant's output.
+
+### 9.3 What the reference implementation adds
+
+This repository turns the method into a runnable reference implementation in which every setting is written down, so that each result is a measurement under a stated protocol, with every assumption visible and every regression reported. The table below collects the selection guidance of this chapter.
+
+| Situation | Measured fact in this implementation | Suggested choice |
+|---|---|---|
+| Tabular data that cannot be pooled | Weighted FedAvg is more accurate than local-only models | Federated averaging |
+| Tabular data that can be pooled, accuracy matters | Centralised Random Forest and Decision Tree are more accurate than weighted FedAvg | A centralised tree model |
+| Record-level DP required | Accuracy changes little at ε = 8 and ε = 3, drops more at ε = 1; F1 is lower at all three | ε = 3 or ε = 8 when accuracy matters; expect an F1 cost at every budget |
+| Very small budgets (well below ε = 1) | Accuracy falls clearly at ε = 0.3 and to about or below the majority-class rate at ε = 0.1 | Do not use this model at such budgets without a different design |
+| Even service to every client matters | The unweighted mean has a smaller per-client fairness gap; the weighted rule follows the largest client | Consider the unweighted rule, and report the per-client gap |
+| Some clients may send malicious updates | The robust rules recover most of a small loss under a weak attack; differences are within the spread | Use the robustness suite as a harness and test the attack that matters |
+
+## 10. Limitations and threats to validity
+
+The table summarises the main threats; the paragraphs below explain them.
+
+| Validity | Federated benchmark |
+|---|---|
+| Internal | Hyperparameters chosen on validation data from a small grid; centralised MLP keeps momentum while clients do not; centralised baselines see rows that belong to no client |
+| External | One dataset from 1994; three simulated clients from one source; one model family |
+| Construct | Record-level, not client-level, privacy; per-client fairness gap measured on small test domains; per-group analysis descriptive only; communication cost counts training traffic only |
+| Statistical | Five seeds; small differences within the spread; no significance tests |
+
+### 10.1 Data, clients and model
+
+**One dataset from 1994.** Adult is a single, old, public census extract. Its categories, its income threshold and its population are those of 1994, and it has known limitations as a benchmark, particularly for fairness. Results on Adult say little about other tabular data and nothing about image or text data.
+
+**Three simulated clients.** The clients are three domains carved from one dataset by one attribute. They share a feature space, a label definition and a collection process, which real organisations would not. The two smaller domains have only about two thousand test rows each, so the per-client fairness gap is noisy.
+
+**One model family.** Every federated and local result uses the same small MLP. The tree baselines show that this model is not the most accurate on Adult; a different model could change both the gap to the centralised baselines and the cost of DP.
+
+**Hyperparameters on validation data.** Settings were chosen on a validation split carved from training rows with development seeds, never on the test set or the reporting seeds, and the final round is always reported. The grid was small and its differences were within noise, so a better MLP probably exists. Hyperparameter selection is not covered by the privacy accounting.
+
+**Comparison asymmetries.** The centralised baselines train on all training rows, including those that belong to no client, and the centralised MLP keeps momentum across epochs; the client-rows-only control addresses the first. Communication cost counts training traffic only, excluding protocol framing.
+
+### 10.2 Privacy, security and execution
+
+**Record-level, not client-level privacy.** The (ε, δ) guarantee protects individual rows of each client with respect to that client's updates in one run. It does not hide a client's participation, its row count, or anything released outside its model updates, and the budgets of several runs on the same rows add up. The benchmark publishes many runs on the same rows, which would not be acceptable for private data. Opacus secure mode is off, and the DP randomness is derived from a client-held secret that the benchmark fixes for reproducibility; both are acceptable for research on public data and not for a deployment. There is no secure aggregation, so individual updates reach the server in the clear.
+
+**Threat model.** The guarantee assumes an honest-but-curious server. The robustness suite assumes fixed, non-adaptive attackers in an IID federation. Neither covers a malicious server, membership-inference attacks or attacks on the noise sampler.
+
+**Execution engine.** All runs use the in-process driver, which serializes every message but does not exercise networking, separate client processes or failures. The Ray execution path has never completed a run and is untested on the development machine.
+
+### 10.3 Statistics, review and scope
+
+**Statistics.** Five seeds; many differences in the tables are of the order of the seed-to-seed spread, and no significance test is reported. In particular, small differences between DP conditions, between aggregation rules under attack and between partitions should not be over-read.
+
+**Review.** Every result here depends on the assumptions documented in this repository (Chapter 3 and Appendix A). Separate internal review passes, and the drawing of the trust-boundary diagram, found several defects in this code that were fixed before the reference run, including four privacy defects (three found by a review pass, one while the diagram was drawn); other defects may remain, and no outside party has reviewed the code.
+
+**Scope.** The repository focuses on federated learning over tabular data and contains no large-language-model component. There is no integrated demonstration with the companion project; it is planned and not implemented (Section 13).
+
+## 11. Ethics, privacy and safety considerations
+
+**Data.** The repository contains no real medical, financial or personal data. UCI Adult is a named public dataset under CC BY 4.0, downloaded by a script from its canonical host and never committed. It contains demographic attributes of real people from 1994, de-identified at release. In this repository age, race and sex are evaluation-only attributes and never model inputs, but `relationship` and `marital-status` remain inputs and are proxies for sex, so excluding the protected attributes is not a fairness intervention. The per-group table is descriptive. Nothing in this repository should be used to make decisions about real people, and income prediction from census attributes is a task with a history of misuse in fairness research.
+
+**Privacy claims.** The privacy guarantee is stated narrowly and exactly, with a table of every quantity that leaves a client and whether it is covered. Four privacy defects were found and fixed before publication; their description in Section 6.4 is meant to help others reviewing similar code. The DP randomness comes from a client-held secret that never appears in a message, but the benchmark fixes that secret for reproducibility, and Opacus secure mode is off; this is a research simulation, not a deployment-grade implementation, and must not be used to protect private data as it stands. The secure-aggregation component is a simulation and is labelled as such everywhere. Publishing many DP runs on the same rows is acceptable only because the rows are public.
+
+**Safety of reuse.** The most likely harm from this code is not an attack on Adult but a reuse that carries its numbers or its guarantee into a setting they do not cover: quoting an ε from this benchmark for a deployment on private data, treating the masking simulation as encryption, or treating the robustness suite as evidence that a rule resists poisoning in general. The documents state each of these limits next to the component it concerns, and the code labels the simulation as not secure, but a reader who copies a component should copy its limits with it.
+
+**Claims and attribution.** The report claims no collaborator, endorsement, funding, affiliation, user or deployment.
+
+## 12. Collaboration and adoption
+
+This chapter describes how the codebase could be picked up, first by researchers and then by platform and infrastructure teams. It contains the only named people in this report, and they are named only as illustrative examples of the kind of researcher the code is aimed at.
+
+### 12.1 What researchers can do with the code alone
+
+A researcher can reproduce the reference run, replace one component behind a stable interface, and compare against the same seeds and the same generated Before / After tables. The natural extension points are: the dataset loaders (a new tabular dataset with its own domain attribute, or the optional FEMNIST reader); the partition functions and the aggregation rules (pure functions selected by a YAML key); the model (`src/federated/model.py`); the privacy accounting and calibration; the attack functions of the robustness suite; the `SecureAggregator` interface; and the communication ledger, which any change to the message content is counted by. The [replication report and benchmark submission templates](../../.github/ISSUE_TEMPLATE/) and [CONTRIBUTING.md](../../CONTRIBUTING.md) describe how to report a replication or submit a benchmark result. Every study proposed in this chapter is `[Target / TBD]`: none has been started.
+
+### 12.2 Illustrative target users and potential contacts (not collaborators)
+
+> **Disclaimer.** The five researchers named below are illustrative target users and potential contacts only. None of them is a collaborator, co-author, endorser or advisor of this project. None of them has been contacted about it, and none of them has seen this repository. The profiles state only facts confirmed on official or first-party pages, and the study shapes describe work that a researcher of each type could pick up from this codebase alone, with no claim that the named person has agreed to it, seen it or been asked about it.
+
+**Minxuan Zhou** — *illustrative profile; not a collaborator, co-author, endorser or advisor; not contacted.* Minxuan Zhou is an Assistant Professor of Computer Science at Illinois Institute of Technology. The researcher's own page names the Emerging Computing Systems (ECS) Lab and lists computer architecture, software-hardware co-design, machine-learning acceleration and privacy-preserving computing as research areas. A researcher with this profile would probably run the secure-aggregation tests and the federated smoke run first, to see exactly what the masking simulation does and does not do. They would change the backend behind `SecureAggregator`, which today is a float64 masking simulation with a shared seed. The repository would become worth citing for them if it provided a reproducible harness in which a privacy-preserving aggregation backend can be measured end to end on a fixed federated workload with fixed seeds. *Joint-study shape `[Target / TBD]`:* replace the secure-aggregation masking simulation behind the `SecureAggregator` interface with a real homomorphic-encryption or hardware-accelerated backend and measure the bytes and wall-clock overhead on the Adult workclass split.
+
+**Binghui Wang** — *illustrative profile; not a collaborator, co-author, endorser or advisor; not contacted.* Binghui Wang is an Assistant Professor of Computer Science at Illinois Institute of Technology, with directory research areas of data-driven security and privacy and trustworthy machine learning. A researcher with this profile would probably run the robustness suite first and notice that the sign-flip attack with two of ten IID clients barely separates the aggregation rules. They would add stronger attacks and defences behind the existing attack and aggregation functions. The repository would become worth citing for them if it offered a small, deterministic, DP-aware testbed in which attack success can be reported against ε on a non-IID tabular split. *Joint-study shape `[Target / TBD]`:* add an inference or backdoor attack and a new robust aggregation rule to the robustness suite on the Adult workclass split, and report attack success against ε.
+
+**Nathaniel Hudson** — *illustrative profile; not a collaborator, co-author, endorser or advisor; not contacted.* Nathaniel Hudson is an Assistant Professor of Computer Science at Illinois Institute of Technology. The researcher's own page names the DICE Lab and describes the work as systems for serving AI on edge computing infrastructure. A researcher with this profile would probably run the federated benchmark through the in-process driver first and look at the strategy and the communication ledger. They would change the flat topology, for example by aggregating the three government sub-domains before the global round. The repository would become worth citing for them if hierarchical or asynchronous variants could be compared with the flat protocol on identical seeds, with the same accounting of bytes and privacy. *Joint-study shape `[Target / TBD]`:* a hierarchical or asynchronous variant of the federated run (for example, government sub-clients aggregated before the global round), compared with the flat 20-round protocol on the same seeds.
+
+**Weizhao Jin** — *illustrative profile; not a collaborator, co-author, endorser or advisor; not contacted.* Weizhao Jin is an Applied Scientist at Amazon Web Services, as shown on the Amazon Science author page, and works on privacy-preserving federated learning. A researcher with this profile would probably read the privacy chapter and the released-quantities table first and check the accounting against an independent accountant. They would change the accountant and add a client-level guarantee alongside the record-level one. The repository would become worth citing for them if it gave a transparent, reproducible comparison of privacy accounting choices on a fixed workload, with every released quantity listed. *Joint-study shape `[Target / TBD]`:* a differential-privacy accounting comparison (RDP versus PRV accountants, record-level versus client-level guarantees) on the fixed ε sweep.
+
+**Shuli Jiang** — *illustrative profile; not a collaborator, co-author, endorser or advisor; not contacted.* Shuli Jiang is an Applied Scientist at AWS AI Labs, as shown on the researcher's public profile, and works on communication-efficient distributed estimation and differentially private optimisation. A researcher with this profile would probably run the federated benchmark and look at the communication-cost column, which is identical for every federated condition because every update is sent in full. They would change the client update encoding through sparsification or quantisation. The repository would become worth citing for them if it allowed the accuracy, bytes and ε of compressed private updates to be measured together under one protocol. *Joint-study shape `[Target / TBD]`:* communication-efficient updates (sparsification or quantisation of client updates) under the same DP budgets, reporting the accuracy–bytes–ε trade-off.
+
+| Profile (illustrative only) | Research type | Component they would replace | Study shape | Status |
+|---|---|---|---|---|
+| Minxuan Zhou | Privacy-preserving computing and systems | `SecureAggregator` backend | Real HE or hardware-accelerated aggregation, overhead on the workclass split | [Target / TBD] |
+| Binghui Wang | Federated learning security | Attacks and robust aggregation | Inference or backdoor attack, new robust rule, success against ε | [Target / TBD] |
+| Nathaniel Hudson | Federated systems and edge scheduling | Strategy and topology | Hierarchical or asynchronous federation versus the flat protocol | [Target / TBD] |
+| Weizhao Jin | Industry privacy science | Privacy accountant and guarantee level | RDP versus PRV, record-level versus client-level | [Target / TBD] |
+| Shuli Jiang | Industry distributed optimisation | Client update encoding | Sparsified or quantised updates under fixed DP budgets | [Target / TBD] |
+
+None of the people in this table is a collaborator, co-author, endorser or advisor, and none has been contacted.
+
+### 12.3 Platform and infrastructure teams
+
+For platform and infrastructure engineers the relevant artefacts are the Flower apps, the in-process driver and the released-quantities table. A team that writes its own Flower client or server can reuse `InProcessGrid` for deterministic tests: it runs the real apps in one process and serializes every message as on a wire, so a test can assert on exactly what crosses the client boundary, and two runs with the same seed give identical results. The released-quantities table and the trust-boundary diagram can serve as a checklist for a privacy review: every key in a client's reply should appear in the table with a statement of whether the guarantee covers it. The communication ledger gives a byte count per round that can be compared with a network budget before any deployment. Before any real use a team would need a real transport and authentication, a secret for the DP randomness that the harness does not fix, Opacus secure mode, a decision about client-level privacy and about the row counts sent in the clear, and a real secure-aggregation backend if the server must not see individual updates. None of these exists in the repository today.
+
+## 13. Future work and roadmap
+
+The roadmap is ordered by what would most change the conclusions. Every item is `[Target / TBD]`.
+
+1. **Client-level privacy and accountant comparison.** Add a user-level DP mode and compare accountants on the fixed ε sweep, so that the scope of the guarantee can be widened and its accounting checked independently.
+2. **Protection of the released row counts.** Measure the cost of rounding or noising `num-examples`, or of the unweighted rule, so that the quantities now marked as not covered can be brought under the guarantee.
+3. **Real secure aggregation.** A cryptographic backend behind `SecureAggregator`, wired into training, with measured overhead.
+4. **Second dataset and FEMNIST.** Run the optional FEMNIST benchmark and add a more recent tabular dataset, so that conclusions do not rest on one 1994 extract.
+5. **Stronger robustness experiments.** Scaling and backdoor attacks, more attackers and non-IID attackers, and attack success against ε.
+6. **Communication-efficient updates.** Sparsified or quantised client updates under the same DP budgets, measured with the existing communication ledger.
+7. **A model comparison under DP.** Federated training of models other than the MLP, to separate the cost of federation and of privacy from the choice of model.
+8. **Fresh-seed confirmation.** Fix any setting suggested by the ablations in advance and evaluate it on new reporting seeds, so that a better default can be adopted without tuning on the test set.
+9. **Ray execution path.** Make the Ray simulation engine run and verify that it gives identical results to the in-process driver.
+10. **An integrated demonstration.** An integrated demonstration with the companion project `ddqn-os-scheduling` is planned and not implemented; the two repositories are independent today.
+
+## Appendix A. Configuration listings
+
+All values below are `[Assumption — not in paper]` unless their comment says otherwise. They are generated verbatim from the configuration files.
+
+### A.1 Locked Adult protocol
+
+<!-- BEGIN GENERATED: config_federated_adult -->
+`configs/federated_adult.yaml` (verbatim; comments carry the provenance tag of every key):
+
+```yaml
+# PRIMARY federated protocol: UCI Adult / Census Income with three workclass-based clients
+# and an IID control.
+#
+# Dataset: Adult (Census Income), UCI Machine Learning Repository, extracted by Barry Becker
+# from the 1994 U.S. Census database; donated 1996-04-30. Becker, B. & Kohavi, R. (1996).
+# Adult [Dataset]. https://doi.org/10.24432/C5XW20. Licence CC BY 4.0.
+# Canonical page: http://archive.ics.uci.edu/ml/datasets/Adult
+# Download with `python data/download_adult.py` (files are git-ignored).
+#
+# Provenance: every value below is [Assumption — not in paper]: it is chosen by this
+# repository.
+# Hyperparameters were chosen on a validation split of the training rows with development
+# seeds >= 100 (evaluation.eval_on: validation); never on the test set or on seeds 0-4.
+
+experiment:                           # run identity: name, seeds, output folder. [Assumption — not in paper]
+  name: federated_adult               # run name written to metadata. [Assumption — not in paper]
+  seeds: [0, 1, 2, 3, 4]              # REPORTING seeds of the reference benchmark (run once, not for tuning; develop with --seeds 100 101). [Assumption — not in paper]
+  output_dir: experiments/results/runs/federated_adult   # default --out folder (relative to the repo root). [Assumption — not in paper]
+
+dataset:                              # which dataset and how it is read and preprocessed. [Assumption — not in paper]
+  kind: adult                         # which block below is used: adult | synthetic | femnist. [Assumption — not in paper]
+  adult:                              # UCI Adult settings. [Assumption — not in paper]
+    data_dir: data/adult              # folder holding adult.data / adult.test / adult.names (relative to the repo root). [Assumption — not in paper]
+    checksum_file: data/checksums/adult.sha256   # trust-on-first-use SHA-256 pins of the three files. [Assumption — not in paper]
+    verify_checksums: true            # refuse to load files whose SHA-256 differs from the pin. [Assumption — not in paper]
+    expect_full_size: true            # assert exactly 32,561 training and 16,281 test rows. [Assumption — not in paper]
+    scaling: fixed_public             # fixed_public (data-independent constants below; nothing fitted, nothing leaks) | train_fitted (mean/std of pooled training rows; needs an extra release NOT covered by the DP accounting). [Assumption — not in paper]
+    fixed_public:                     # fixed_public transform per continuous input: optional log1p, then divide by divisor. [Assumption — not in paper]
+      education-num: {log1p: false, divisor: 16.0}    # years-of-education code 1..16 -> (0, 1]. [Assumption — not in paper]
+      capital-gain: {log1p: true, divisor: 12.0}      # log1p(US dollars) / 12 (log1p of the schema's 99,999 cap is 11.5). [Assumption — not in paper]
+      capital-loss: {log1p: true, divisor: 12.0}      # log1p(US dollars) / 12. [Assumption — not in paper]
+      hours-per-week: {log1p: false, divisor: 100.0}  # hours per week / 100. [Assumption — not in paper]
+    age_bands: [[17, 24], [25, 34], [35, 44], [45, 54], [55, 64], [65, 90]]   # inclusive age bands (years) of the evaluation-only age attribute. [Assumption — not in paper]
+  synthetic: null                     # unused. [Assumption — not in paper]
+  femnist: null                       # unused. [Assumption — not in paper]
+
+evaluation:                           # shared evaluation set and fairness breakdown. [Assumption — not in paper]
+  eval_on: test                       # test = all 16,281 test rows (benchmark) | validation = stratified split of the training rows (tuning; the test file is not read). [Assumption — not in paper]
+  validation_fraction: 0.2            # fraction of each client's (and the excluded group's) training rows held out when eval_on is validation. [Assumption — not in paper]
+  group_attributes: [sex, race, age_band]   # evaluation-only protected attributes for the per-group breakdown (never model inputs). [Assumption — not in paper]
+
+model:                                # network architecture. [Assumption — not in paper]
+  hidden_sizes: [128, 64]             # MLP hidden layer widths (units); ReLU, no BatchNorm (Opacus needs per-sample gradients). Chosen from {[64,32],[128,64]} on validation, seeds 100-101. [Assumption — not in paper]
+
+training:                             # local and centralised SGD settings. [Assumption — not in paper]
+  rounds: 20                          # communication rounds (locked protocol). [Assumption — not in paper]
+  local_epochs: 1                     # local passes over a client's rows per round. [Assumption — not in paper]
+  batch_size: 64                      # minibatch size (rows); with DP the expected Poisson batch size. Chosen from {64, 256} on validation, seeds 100-101. [Assumption — not in paper]
+  learning_rate: 0.01                 # SGD learning rate. Chosen from {0.005, 0.01, 0.03, 0.1} by mean validation F1 of centralised_mlp + fedavg (both splits), seeds 100-101; differences were < 0.01. [Assumption — not in paper]
+  momentum: 0.9                       # SGD momentum (rebuilt every round: clients are stateless). [Assumption — not in paper]
+  weight_decay: 0.0                   # L2 penalty coefficient. [Assumption — not in paper]
+  centralised_epochs: 20              # epochs of the centralised MLP baselines (= rounds x local_epochs, equal number of passes). The centralised MLP keeps its SGD momentum across all its epochs (one optimiser), while federated and local-only clients rebuild the optimiser every round. [Assumption — not in paper]
+
+federation:                           # server-side settings. [Assumption — not in paper]
+  aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / sum n; the default) | unweighted (the unweighted mean (1/N) sum theta_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
