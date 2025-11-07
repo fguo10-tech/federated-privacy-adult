@@ -653,6 +653,10 @@ Improvement % convention: a positive value always means better after. For higher
 ![Grouped bars on the workclass clients: centralised baselines, local-only, weighted FedAvg and FedAvg with DP](experiments/results/reference/before_after/federated_workclass.png)
 
 *Figure: Before / After on the workclass clients, accuracy and F1 of the >50K class, mean and
+sample standard deviation over five seeds, 20 rounds. It shows one public dataset split into
+three simulated clients in one process; it does not show real institutions, client-level
+privacy or wall-clock cost. The IID control is in
+[federated_iid.png](experiments/results/reference/before_after/federated_iid.png).*
 
 ### Privacy budget ε versus accuracy and F1
 
