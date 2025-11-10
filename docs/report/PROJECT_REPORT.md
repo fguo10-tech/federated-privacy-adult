@@ -1204,3 +1204,263 @@ training:                             # local and centralised SGD settings. [Ass
 
 federation:                           # server-side settings. [Assumption — not in paper]
   aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / sum n; the default) | unweighted (the unweighted mean (1/N) sum theta_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
+  trimmed_mean_beta: 0.2             # fraction trimmed at each end by trimmed_mean (0 <= beta < 0.5); = num_byzantine / num_clients of the robustness suite (2 / 10): set by principle so trimmed_mean can drop every attacker per side, NOT tuned; a smaller value triggers a warning. [Assumption — not in paper]
+  fraction_evaluate: 0.0              # client-side evaluation OFF for every condition: evaluating the global model on a client's own training rows releases an un-noised statistic of those private rows. All reported metrics come from the server-side evaluation on the public test set (or the validation rows when tuning). With 0, communication cost counts training traffic only. [Assumption — not in paper]
+  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Target / TBD]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
+
+dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+  delta: 1.0e-5                       # DP delta per client; below 1 / smallest client size (Self-employed, about 3,657 rows). [Assumption — not in paper]
+  accountant: rdp                     # Opacus RDP accountant for noise calibration and epsilon reporting. [Assumption — not in paper]
+  epsilon_tolerance: 0.01             # precision of Opacus's noise-multiplier binary search (epsilon units). [Assumption — not in paper]
+  sweep:                              # DP conditions of the main suite: weighted FedAvg + per-client record-level DP-SGD. [Assumption — not in paper]
+    - name: fedavg_dp_eps8            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # calibrate each client's noise so it spends at most target_epsilon over all 20 rounds. [Assumption — not in paper]
+      target_epsilon: 8.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 2.0              # per-sample gradient clipping norm (L2); chosen from {0.5, 1, 2, 4} on validation F1 at eps 3 and 1, seeds 100-101. [Assumption — not in paper]
+    - name: fedavg_dp_eps3            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # see above. [Assumption — not in paper]
+      target_epsilon: 3.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 2.0              # per-sample gradient clipping norm (L2); chosen from {0.5, 1, 2, 4} on validation F1 at eps 3 and 1, seeds 100-101. [Assumption — not in paper]
+    - name: fedavg_dp_eps1            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # see above. [Assumption — not in paper]
+      target_epsilon: 1.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 2.0              # per-sample gradient clipping norm (L2); chosen from {0.5, 1, 2, 4} on validation F1 at eps 3 and 1, seeds 100-101. [Assumption — not in paper]
+
+partitions:                           # client splits. [Assumption — not in paper]
+  splits: [workclass, iid]            # main-suite splits: workclass (Private / Government / Self-employed, natural non-IID) and the IID control (same rows, 3 equal shuffled clients). Rows with workclass ?, Without-pay or Never-worked (1,857 training rows) belong to NO client; they are used only by the centralised baselines trained on all rows (centralised_mlp, svm, random_forest, decision_tree, majority_class) and, on the test side, in the shared test set. [Assumption — not in paper]
+  ablations: [iid_size_matched, label_skew, quantity_skew]   # partitions suite (same client rows). [Assumption — not in paper]
+  label_skew_alpha: 0.5               # Dirichlet concentration over the two labels (smaller = more skew). [Assumption — not in paper]
+  quantity_skew:                      # client-size distribution of the quantity_skew partition. [Assumption — not in paper]
+    kind: dirichlet                   # dirichlet | power_law client sizes. [Assumption — not in paper]
+    alpha: 1.0                        # Dirichlet concentration of client sizes. [Assumption — not in paper]
+    exponent: 1.5                     # power-law exponent (used when kind is power_law). [Assumption — not in paper]
+  min_client_rows: 500                # every skewed client must hold at least this many rows (redraw otherwise). [Assumption — not in paper]
+  max_resample_attempts: 100          # maximum redraws before giving up. [Assumption — not in paper]
+
+baselines:                            # centralised baselines. [Assumption — not in paper]
+  methods: [centralised_mlp, centralised_mlp_client_rows, svm, random_forest, decision_tree, majority_class]   # all trained centrally with the same preprocessing and evaluated on the same test set. [Assumption — not in paper]
+  svm:                                # scikit-learn SVC settings. [Assumption — not in paper]
+    kernel: rbf                       # scikit-learn SVC kernel (RBF; dominates the baseline run time). [Assumption — not in paper]
+    C: 1.0                            # SVC regularisation strength. [Assumption — not in paper]
+    gamma: scale                      # RBF width rule of scikit-learn (1 / (n_features * Var(X))). [Assumption — not in paper]
+    cache_size_mb: 1000.0             # SVC kernel cache in MB (speed only). [Assumption — not in paper]
+  random_forest:                      # scikit-learn RandomForestClassifier settings. [Assumption — not in paper]
+    n_estimators: 200                 # number of trees. [Assumption — not in paper]
+    max_depth: null                   # maximum tree depth (null = unlimited). [Assumption — not in paper]
+    min_samples_leaf: 2               # minimum rows per leaf. [Assumption — not in paper]
+  decision_tree:                      # scikit-learn DecisionTreeClassifier settings. [Assumption — not in paper]
+    max_depth: 10                     # maximum depth. [Assumption — not in paper]
+    min_samples_leaf: 5               # minimum rows per leaf. [Assumption — not in paper]
+
+robustness:                           # robustness suite: IID clients, some Byzantine. [Assumption — not in paper]
+  num_clients: 10                     # IID clients of the robustness suite (union of the client rows). [Assumption — not in paper]
+  num_byzantine: 2                    # how many of them attack (the last client ids). [Assumption — not in paper]
+  attack:                             # behaviour of the Byzantine clients. [Assumption — not in paper]
+    kind: sign_flip                   # none | sign_flip | scale | gaussian_noise | label_flip. [Assumption — not in paper]
+    scale_factor: 10.0                # update multiplier of the scale attack. [Assumption — not in paper]
+    noise_std: 1.0                    # per-coordinate std of the gaussian_noise attack. [Assumption — not in paper]
+  aggregation_rules: [weighted, coordinate_median, trimmed_mean]   # rules compared under attack. [Assumption — not in paper]
+
+aggregation_suite:                    # aggregation suite: sample-weighted FedAvg vs the unweighted mean. [Assumption — not in paper]
+  split: workclass                    # split on which weighted and unweighted FedAvg are compared (sizes differ, so they differ). [Assumption — not in paper]
+  rules: [weighted, unweighted]       # weighted = sample-weighted FedAvg (default); unweighted = the unweighted mean, kept as an ablation. [Assumption — not in paper]
+
+runtime:                              # process-level settings (not model hyperparameters). [Assumption — not in paper]
+  workers: 8                          # default number of worker processes (--workers overrides); results do not depend on it. [Assumption — not in paper]
+  torch_threads: 1                    # torch intra-op threads per process (1 keeps results identical across worker counts). [Assumption — not in paper]
+
+smoke_overrides:                      # merged with --smoke: a quick end-to-end check on the real files (still needs data/adult). [Assumption — not in paper]
+  experiment:                         # run identity: name, seeds, output folder. [Assumption — not in paper]
+    seeds: [100]                      # one development seed. [Assumption — not in paper]
+  training:                           # local and centralised SGD settings. [Assumption — not in paper]
+    rounds: 2                         # two rounds only. [Assumption — not in paper]
+    centralised_epochs: 2             # = rounds x local_epochs. [Assumption — not in paper]
+  baselines:                          # centralised baselines. [Assumption — not in paper]
+    methods: [centralised_mlp, decision_tree, majority_class]   # skip the slow RBF SVM and the forest in smoke runs. [Assumption — not in paper]
+  runtime:                            # process-level settings (not model hyperparameters). [Assumption — not in paper]
+    workers: 4                        # four worker processes. [Assumption — not in paper]
+```
+<!-- END GENERATED: config_federated_adult -->
+
+### A.2 Synthetic toy domains
+
+<!-- BEGIN GENERATED: config_federated_fedavg -->
+`configs/federated_fedavg.yaml` (verbatim; comments carry the provenance tag of every key):
+
+```yaml
+# Federated learning on TOY synthetic domains: smoke runs (CI), aggregation and robustness
+# ablations. Not the headline benchmark (that is configs/federated_adult.yaml on UCI Adult).
+# The three domain names are labels on synthetic numbers, not data about patients, accounts
+# or users.
+#
+# Provenance: every value below is [Assumption — not in paper] (chosen by this repository)
+# unless stated otherwise.
+
+experiment:                           # run identity: name, seeds, output folder. [Assumption — not in paper]
+  name: federated_toy                 # run name written to metadata. [Assumption — not in paper]
+  seeds: [100, 101, 102]              # integer run seeds; development seeds (>= 100), the toy benchmark is never a reporting run. [Assumption — not in paper]
+  output_dir: experiments/results/runs/federated_toy   # default --out folder (relative to the repo root). [Assumption — not in paper]
+
+dataset:                              # which dataset and how it is read and preprocessed. [Assumption — not in paper]
+  kind: synthetic                     # which block below is used: adult | synthetic | femnist. [Assumption — not in paper]
+  adult: null                         # unused for the toy data. [Assumption — not in paper]
+  synthetic:                          # toy synthetic-domain generator settings. [Assumption — not in paper]
+    domain_names: [healthcare-like, finance-like, user-behaviour-like]   # labels of the three synthetic domains (synthetic numbers only). [Assumption — not in paper]
+    train_rows: [1200, 600, 300]      # training rows per domain (unequal on purpose, so weighted != unweighted FedAvg). [Assumption — not in paper]
+    test_rows: [600, 300, 300]        # evaluation rows per domain. [Assumption — not in paper]
+    num_features: 12                  # feature dimension d (unitless). [Assumption — not in paper]
+    feature_shift: 1.0                # length of each domain's feature-mean offset (covariate shift; standard-deviation units). [Assumption — not in paper]
+    class_separation: 3.0             # multiplier of the linear score x·w (larger = easier task; unitless). [Assumption — not in paper]
+    positive_rates: [0.3, 0.5, 0.2]   # target fraction of label-1 rows per domain (label-prior shift). [Assumption — not in paper]
+    label_noise: 0.05                 # probability that a label is flipped (fraction). [Assumption — not in paper]
+  femnist: null                       # unused. [Assumption — not in paper]
+
+evaluation:                           # shared evaluation set and fairness breakdown. [Assumption — not in paper]
+  eval_on: test                       # shared evaluation set: test (held-out rows) | validation (carved from training rows; for tuning). [Assumption — not in paper]
+  validation_fraction: 0.2            # fraction of each domain's training rows held out when eval_on is validation. [Assumption — not in paper]
+  group_attributes: []                # evaluation-only attributes for the per-group breakdown; the toy data has none. [Assumption — not in paper]
+
+model:                                # network architecture. [Assumption — not in paper]
+  hidden_sizes: [32, 16]              # MLP hidden layer widths (units); ReLU, no BatchNorm. [Assumption — not in paper]
+
+training:                             # local and centralised SGD settings. [Assumption — not in paper]
+  rounds: 10                          # communication rounds. [Assumption — not in paper]
+  local_epochs: 1                     # local passes over a client's rows per round. [Assumption — not in paper]
+  batch_size: 32                      # minibatch size (rows); with DP the expected Poisson batch size. [Assumption — not in paper]
+  learning_rate: 0.05                 # SGD learning rate. [Assumption — not in paper]
+  momentum: 0.9                       # SGD momentum (reset every round; clients are stateless). [Assumption — not in paper]
+  weight_decay: 0.0                   # L2 penalty coefficient. [Assumption — not in paper]
+  centralised_epochs: 10              # epochs of the centralised / local-only reference (= rounds × local_epochs, equal passes). The centralised MLP keeps its SGD momentum across all its epochs (one optimiser), while federated and local-only clients rebuild the optimiser every round. [Assumption — not in paper]
+
+federation:                           # server-side settings. [Assumption — not in paper]
+  aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / Σn; the default) | unweighted (the unweighted mean (1/N) Σ θ_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
+  trimmed_mean_beta: 0.25            # fraction trimmed at each end by trimmed_mean (0 <= beta < 0.5); = num_byzantine / num_clients of the smoke robustness suite (1 / 4; >= 1 / 6 at full scale): set by principle so trimmed_mean can drop the attacker, NOT tuned; a smaller value triggers a warning. [Assumption — not in paper]
+  fraction_evaluate: 0.0              # client-side evaluation OFF for every condition: evaluating the global model on a client's own training rows releases an un-noised statistic of those private rows. All reported metrics come from the server-side evaluation on the public test set (or the validation rows when tuning). With 0, communication cost counts training traffic only. [Assumption — not in paper]
+  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Target / TBD]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
+
+dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+  delta: 1.0e-4                       # DP delta per client; must be below 1 / smallest client size (300 rows here). [Assumption — not in paper]
+  accountant: rdp                     # Opacus accountant used for calibration and reporting (RDP). [Assumption — not in paper]
+  epsilon_tolerance: 0.01             # precision of Opacus's binary search for the noise multiplier (epsilon units). [Assumption — not in paper]
+  sweep:                              # DP conditions of the main suite (each is FedAvg + per-client DP-SGD). [Assumption — not in paper]
+    - name: fedavg_dp_eps8            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # calibrate the noise so each client spends at most target_epsilon over all rounds. [Assumption — not in paper]
+      target_epsilon: 8.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 1.0              # per-sample gradient clipping norm (L2). [Assumption — not in paper]
+    - name: fedavg_dp_eps3            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # see above. [Assumption — not in paper]
+      target_epsilon: 3.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 1.0              # per-sample gradient clipping norm (L2). [Assumption — not in paper]
+    - name: fedavg_dp_eps1            # condition name. [Assumption — not in paper]
+      mode: target_epsilon            # see above. [Assumption — not in paper]
+      target_epsilon: 1.0             # per-client epsilon after the last round. [Assumption — not in paper]
+      noise_multiplier: null          # unused in target_epsilon mode. [Assumption — not in paper]
+      max_grad_norm: 1.0              # per-sample gradient clipping norm (L2). [Assumption — not in paper]
+
+partitions:                           # client splits. [Assumption — not in paper]
+  splits: [domain, iid]               # main-suite splits: the natural split (one client per synthetic domain) and the IID control. [Assumption — not in paper]
+  ablations: [iid_size_matched, label_skew, quantity_skew]   # partitions suite. [Assumption — not in paper]
+  label_skew_alpha: 0.5               # Dirichlet concentration over the two labels (smaller = more skew). [Assumption — not in paper]
+  quantity_skew:                      # client-size distribution of the quantity_skew partition. [Assumption — not in paper]
+    kind: dirichlet                   # dirichlet | power_law client sizes. [Assumption — not in paper]
+    alpha: 1.0                        # Dirichlet concentration of client sizes. [Assumption — not in paper]
+    exponent: 1.5                     # power-law exponent (used when kind is power_law). [Assumption — not in paper]
+  min_client_rows: 20                 # every skewed client must hold at least this many rows (redraw otherwise). [Assumption — not in paper]
+  max_resample_attempts: 100          # maximum redraws before giving up. [Assumption — not in paper]
+
+baselines:                            # centralised baselines. [Assumption — not in paper]
+  methods: [centralised_mlp, centralised_mlp_client_rows, svm, random_forest, decision_tree, majority_class]   # baselines of the main suite. [Assumption — not in paper]
+  svm:                                # scikit-learn SVC settings. [Assumption — not in paper]
+    kernel: rbf                       # scikit-learn SVC kernel. [Assumption — not in paper]
+    C: 1.0                            # SVC regularisation strength. [Assumption — not in paper]
+    gamma: scale                      # SVC RBF kernel width rule. [Assumption — not in paper]
+    cache_size_mb: 500.0              # SVC kernel cache (MB; speed only). [Assumption — not in paper]
+  random_forest:                      # scikit-learn RandomForestClassifier settings. [Assumption — not in paper]
+    n_estimators: 50                  # number of trees. [Assumption — not in paper]
+    max_depth: null                   # maximum tree depth (null = unlimited). [Assumption — not in paper]
+    min_samples_leaf: 2               # minimum rows per leaf. [Assumption — not in paper]
+  decision_tree:                      # scikit-learn DecisionTreeClassifier settings. [Assumption — not in paper]
+    max_depth: 8                      # maximum depth. [Assumption — not in paper]
+    min_samples_leaf: 5               # minimum rows per leaf. [Assumption — not in paper]
+
+robustness:                           # robustness suite: IID clients, some Byzantine. [Assumption — not in paper]
+  num_clients: 6                      # IID clients in the robustness suite. [Assumption — not in paper]
+  num_byzantine: 1                    # how many of them attack (the last ids). [Assumption — not in paper]
+  attack:                             # behaviour of the Byzantine clients. [Assumption — not in paper]
+    kind: sign_flip                   # none | sign_flip | scale | gaussian_noise | label_flip. [Assumption — not in paper]
+    scale_factor: 10.0                # update multiplier of the scale attack. [Assumption — not in paper]
+    noise_std: 1.0                    # per-coordinate std of the gaussian_noise attack. [Assumption — not in paper]
+  aggregation_rules: [weighted, coordinate_median, trimmed_mean]   # rules compared. [Assumption — not in paper]
+
+aggregation_suite:                    # aggregation suite: sample-weighted FedAvg vs the unweighted mean. [Assumption — not in paper]
+  split: domain                       # split on which weighted and unweighted FedAvg are compared. [Assumption — not in paper]
+  rules: [weighted, unweighted]       # weighted = sample-weighted FedAvg (default); unweighted = the unweighted mean, kept as an ablation. [Assumption — not in paper]
+
+runtime:                              # process-level settings (not model hyperparameters). [Assumption — not in paper]
+  workers: 4                          # default number of worker processes (--workers overrides); results do not depend on it. [Assumption — not in paper]
+  torch_threads: 1                    # torch intra-op threads per process (1 keeps results identical across worker counts). [Assumption — not in paper]
+
+smoke_overrides:                      # merged over the config with --smoke (CI scale, well under 30 s). [Assumption — not in paper]
+  experiment:                         # run identity: name, seeds, output folder. [Assumption — not in paper]
+    seeds: [100]                      # one development seed. [Assumption — not in paper]
+  dataset:                            # which dataset and how it is read and preprocessed. [Assumption — not in paper]
+    synthetic:                        # toy synthetic-domain generator settings. [Assumption — not in paper]
+      train_rows: [240, 120, 60]      # tiny domains. [Assumption — not in paper]
+      test_rows: [120, 60, 60]        # tiny evaluation sets. [Assumption — not in paper]
+  training:                           # local and centralised SGD settings. [Assumption — not in paper]
+    rounds: 3                         # three rounds only. [Assumption — not in paper]
+    centralised_epochs: 3             # = rounds × local_epochs. [Assumption — not in paper]
+  dp:                                 # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+    delta: 1.0e-3                     # below 1 / 60 (smallest smoke client). [Assumption — not in paper]
+  partitions:                         # client splits. [Assumption — not in paper]
+    min_client_rows: 5                # tiny skewed clients are allowed. [Assumption — not in paper]
+  baselines:                          # centralised baselines. [Assumption — not in paper]
+    random_forest:                    # scikit-learn RandomForestClassifier settings. [Assumption — not in paper]
+      n_estimators: 10                # fewer trees. [Assumption — not in paper]
+  robustness:                         # robustness suite: IID clients, some Byzantine. [Assumption — not in paper]
+    num_clients: 4                    # fewer clients. [Assumption — not in paper]
+  runtime:                            # process-level settings (not model hyperparameters). [Assumption — not in paper]
+    workers: 2                        # two worker processes. [Assumption — not in paper]
+```
+<!-- END GENERATED: config_federated_fedavg -->
+
+### A.3 Extended privacy study
+
+<!-- BEGIN GENERATED: config_federated_dp -->
+`configs/federated_dp.yaml` (verbatim; comments carry the provenance tag of every key):
+
+```yaml
+# Extended differential-privacy study on UCI Adult. Inherits every setting of
+# federated_adult.yaml (same clients, rounds, seeds, model and optimizer) and replaces only
+# the DP sweep: a finer epsilon grid, alternative clipping norms, and fixed_noise mode.
+# Run with:  python -m experiments.run_federated_benchmark --config configs/federated_dp.yaml --suite main
+# Every DP value (epsilon, delta, mechanism, clipping norm, accountant) is
+# [Assumption — not in paper]: chosen by this repository.
+# Guarantee of every row: record-level (epsilon, delta)-DP of each client's training rows
+# w.r.t. the updates it sends, against an honest-but-curious server; not client-level, not
+# covering tuning, the reported num-examples, or train_fitted scaling statistics.
+
+base_config: federated_adult.yaml     # parent config (path relative to this file). [Assumption — not in paper]
+
+experiment:                           # run identity: name, seeds, output folder. [Assumption — not in paper]
+  name: federated_adult_dp_extended   # run name written to metadata. [Assumption — not in paper]
+  output_dir: experiments/results/runs/federated_adult_dp   # default --out folder. [Assumption — not in paper]
+
+dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+  delta: 1.0e-5                       # DP delta per client (below 1 / smallest client size, about 3,657 rows). [Assumption — not in paper]
+  accountant: rdp                     # Opacus RDP accountant. [Assumption — not in paper]
+  epsilon_tolerance: 0.01             # precision of the noise-multiplier binary search (epsilon units). [Assumption — not in paper]
+  sweep:                              # extended sweep; each entry is one FedAvg + DP-SGD condition. [Assumption — not in paper]
+    - {name: fedavg_dp_eps0.1, mode: target_epsilon, target_epsilon: 0.1, noise_multiplier: null, max_grad_norm: 2.0}   # target epsilon 0.1 over all rounds, clip 2.0 (needs the extended RDP orders of src/federated/privacy.py). [Assumption — not in paper]
+    - {name: fedavg_dp_eps0.3, mode: target_epsilon, target_epsilon: 0.3, noise_multiplier: null, max_grad_norm: 2.0}   # target epsilon 0.3, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps0.5, mode: target_epsilon, target_epsilon: 0.5, noise_multiplier: null, max_grad_norm: 2.0}   # target epsilon 0.5 over all rounds, clip 2.0 (L2). [Assumption — not in paper]
+    - {name: fedavg_dp_eps1, mode: target_epsilon, target_epsilon: 1.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 1, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps2, mode: target_epsilon, target_epsilon: 2.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 2, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps3, mode: target_epsilon, target_epsilon: 3.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 3, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps5, mode: target_epsilon, target_epsilon: 5.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 5, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps8, mode: target_epsilon, target_epsilon: 8.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 8, clip 2.0. [Assumption — not in paper]
