@@ -233,7 +233,7 @@ federation:                           # server-side settings. [Assumption — no
   aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / sum n; the default) | unweighted (the unweighted mean (1/N) sum theta_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
   trimmed_mean_beta: 0.2             # fraction trimmed at each end by trimmed_mean (0 <= beta < 0.5); = num_byzantine / num_clients of the robustness suite (2 / 10): set by principle so trimmed_mean can drop every attacker per side, NOT tuned; a smaller value triggers a warning. [Assumption — not in paper]
   fraction_evaluate: 0.0              # client-side evaluation OFF for every condition: evaluating the global model on a client's own training rows releases an un-noised statistic of those private rows. All reported metrics come from the server-side evaluation on the public test set (or the validation rows when tuning). With 0, communication cost counts training traffic only. [Assumption — not in paper]
-  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Target / TBD]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
+  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Not run]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
 
 dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
   delta: 1.0e-5                       # DP delta per client; below 1 / smallest client size (Self-employed, about 3,657 rows). [Assumption — not in paper]
@@ -365,8 +365,8 @@ python -m pytest tests/test_federated_aggregation.py tests/test_federated_privac
 <!-- BEGIN GENERATED: reference_run_info -->
 | Reference run | Created (UTC) | Seeds | Environment | Wall-clock time |
 |---|---|---|---|---|
-| federated_adult | TBD | TBD | TBD | TBD |
-| federated_adult_dp | TBD | TBD | TBD | TBD |
+| federated_adult | not reported | not reported | not reported | not reported |
+| federated_adult_dp | not reported | not reported | not reported | not reported |
 <!-- END GENERATED: reference_run_info -->
 
 ### 2.4 How settings were chosen
@@ -958,6 +958,9 @@ clients accuracy is flat down to about ε = 2, lower at ε = 1 and ε = 0.5, cle
 is flat down to ε = 0.5, clearly lower at ε = 0.3, and at ε = 0.1 at about the majority-class
 rate. So the non-IID split starts to lose accuracy at a larger ε than the IID control. A
 comparison between two neighbouring ε values on the flat part of the curve is inside the noise and
+is not an observation. Because the DP rows were regenerated after the privacy-protocol fix in this
+code described in F13, only the patterns described here — not the ordering of near-equal values —
+are stated.
 
 **F8. The unweighted mean and the sample-weighted rule make different trade-offs.** On the
 workclass split, where client sizes differ strongly, the unweighted mean, kept as an ablation, is
