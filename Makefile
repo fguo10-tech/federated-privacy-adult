@@ -52,6 +52,9 @@ smoke: ## Tiny end-to-end run of the benchmark on synthetic toy data; under a mi
 	$(PYTHON) -m experiments.plot_federated --run-dir $(RUNS)/smoke_federated
 
 federated: data ## The benchmark: UCI Adult, workclass clients + IID control, 20 rounds x 5 seeds, DP sweep
+	$(PYTHON) -m experiments.run_federated_benchmark --config configs/federated_adult.yaml \
+		--suite main --workers $(WORKERS) --out $(RUNS)/federated_adult
+	$(PYTHON) -m experiments.plot_federated --run-dir $(RUNS)/federated_adult
 
 federated-toy: ## The benchmark on the synthetic toy domains (no download)
 	$(PYTHON) -m experiments.run_federated_benchmark --config configs/federated_fedavg.yaml \
