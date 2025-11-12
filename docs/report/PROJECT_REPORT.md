@@ -518,8 +518,8 @@ make docs-check     # fail if any generated table in the documentation is stale
 <!-- BEGIN GENERATED: reference_run_info -->
 | Reference run | Created (UTC) | Seeds | Environment | Wall-clock time |
 |---|---|---|---|---|
-| federated_adult | TBD | TBD | TBD | TBD |
-| federated_adult_dp | TBD | TBD | TBD | TBD |
+| federated_adult | not reported | not reported | not reported | not reported |
+| federated_adult_dp | not reported | not reported | not reported | not reported |
 <!-- END GENERATED: reference_run_info -->
 
 *Table. When and where the two parts of the reference run were made (the locked protocol with its ablations, and the extended privacy study), their seeds, software versions and wall-clock time. It describes one machine; timings on other hardware will differ.*
@@ -1206,7 +1206,7 @@ federation:                           # server-side settings. [Assumption — no
   aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / sum n; the default) | unweighted (the unweighted mean (1/N) sum theta_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
   trimmed_mean_beta: 0.2             # fraction trimmed at each end by trimmed_mean (0 <= beta < 0.5); = num_byzantine / num_clients of the robustness suite (2 / 10): set by principle so trimmed_mean can drop every attacker per side, NOT tuned; a smaller value triggers a warning. [Assumption — not in paper]
   fraction_evaluate: 0.0              # client-side evaluation OFF for every condition: evaluating the global model on a client's own training rows releases an un-noised statistic of those private rows. All reported metrics come from the server-side evaluation on the public test set (or the validation rows when tuning). With 0, communication cost counts training traffic only. [Assumption — not in paper]
-  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Target / TBD]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
+  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Not run]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
 
 dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
   delta: 1.0e-5                       # DP delta per client; below 1 / smallest client size (Self-employed, about 3,657 rows). [Assumption — not in paper]
@@ -1339,7 +1339,7 @@ federation:                           # server-side settings. [Assumption — no
   aggregation_rule: weighted          # weighted (sample-weighted FedAvg, n_k / Σn; the default) | unweighted (the unweighted mean (1/N) Σ θ_i, kept as an ablation) | coordinate_median | trimmed_mean. [Assumption — not in paper]
   trimmed_mean_beta: 0.25            # fraction trimmed at each end by trimmed_mean (0 <= beta < 0.5); = num_byzantine / num_clients of the smoke robustness suite (1 / 4; >= 1 / 6 at full scale): set by principle so trimmed_mean can drop the attacker, NOT tuned; a smaller value triggers a warning. [Assumption — not in paper]
   fraction_evaluate: 0.0              # client-side evaluation OFF for every condition: evaluating the global model on a client's own training rows releases an un-noised statistic of those private rows. All reported metrics come from the server-side evaluation on the public test set (or the validation rows when tuning). With 0, communication cost counts training traffic only. [Assumption — not in paper]
-  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Target / TBD]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
+  engine: inprocess                   # inprocess (this repo's Flower Driver, no Ray; the default and the only tested engine). The value ray (flwr.simulation, needs flwr[simulation]) is [Not run]: it has never completed a run; Ray workers failed to register on the development machine. [Assumption — not in paper]
 
 dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
   delta: 1.0e-4                       # DP delta per client; must be below 1 / smallest client size (300 rows here). [Assumption — not in paper]
@@ -1464,3 +1464,263 @@ dp:                                   # differential-privacy settings (DP-SGD vi
     - {name: fedavg_dp_eps3, mode: target_epsilon, target_epsilon: 3.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 3, clip 2.0. [Assumption — not in paper]
     - {name: fedavg_dp_eps5, mode: target_epsilon, target_epsilon: 5.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 5, clip 2.0. [Assumption — not in paper]
     - {name: fedavg_dp_eps8, mode: target_epsilon, target_epsilon: 8.0, noise_multiplier: null, max_grad_norm: 2.0}     # target epsilon 8, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps16, mode: target_epsilon, target_epsilon: 16.0, noise_multiplier: null, max_grad_norm: 2.0}   # target epsilon 16, clip 2.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps3_clip0.5, mode: target_epsilon, target_epsilon: 3.0, noise_multiplier: null, max_grad_norm: 0.5}   # clipping ablation at epsilon 3: clip 0.5. [Assumption — not in paper]
+    - {name: fedavg_dp_eps3_clip1, mode: target_epsilon, target_epsilon: 3.0, noise_multiplier: null, max_grad_norm: 1.0}     # clipping ablation at epsilon 3: clip 1.0. [Assumption — not in paper]
+    - {name: fedavg_dp_eps3_clip4, mode: target_epsilon, target_epsilon: 3.0, noise_multiplier: null, max_grad_norm: 4.0}     # clipping ablation at epsilon 3: clip 4.0. [Assumption — not in paper]
+    - {name: fedavg_dp_sigma0.5, mode: fixed_noise, target_epsilon: null, noise_multiplier: 0.5, max_grad_norm: 2.0}  # fixed_noise: noise multiplier 0.5, report the resulting epsilon. [Assumption — not in paper]
+    - {name: fedavg_dp_sigma1, mode: fixed_noise, target_epsilon: null, noise_multiplier: 1.0, max_grad_norm: 2.0}    # fixed_noise: noise multiplier 1.0. [Assumption — not in paper]
+    - {name: fedavg_dp_sigma2, mode: fixed_noise, target_epsilon: null, noise_multiplier: 2.0, max_grad_norm: 2.0}    # fixed_noise: noise multiplier 2.0. [Assumption — not in paper]
+
+smoke_overrides:                      # extends the parent's smoke block. [Assumption — not in paper]
+  dp:                                 # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+    sweep:                            # two conditions only in smoke runs. [Assumption — not in paper]
+      - {name: fedavg_dp_eps1, mode: target_epsilon, target_epsilon: 1.0, noise_multiplier: null, max_grad_norm: 2.0}   # target epsilon 1. [Assumption — not in paper]
+      - {name: fedavg_dp_sigma1, mode: fixed_noise, target_epsilon: null, noise_multiplier: 1.0, max_grad_norm: 2.0}    # noise multiplier 1. [Assumption — not in paper]
+```
+<!-- END GENERATED: config_federated_dp -->
+
+### A.4 Before / After definitions
+
+<!-- BEGIN GENERATED: config_before_after -->
+`configs/before_after.yaml` (verbatim; comments carry the provenance tag of every key):
+
+```yaml
+# Before / After comparison definitions.
+#
+# These are reporting settings — which methods are compared, how metrics are named, oriented
+# and rounded. They are not model hyperparameters and they change no measured value.
+# `python -m experiments.build_results` reads this file and the summary CSV files of the
+# reference run, and writes every Before / After table, CSV and chart from them.
+#
+# Rules applied to every row (implemented in src/common/before_after.py):
+#   Delta = After − Before, in the metric's own unit.
+#   Higher is better: Improvement % = (After − Before) / |Before| × 100.
+#   Lower is better:  Improvement % = (Before − After) / |Before| × 100.
+#   |Before| <= near_zero  ->  "N/A — baseline zero / not comparable" instead of a percentage.
+#   A side that has not been run -> not reported. A regression is shown as a negative percentage.
+
+# Folder that holds the reference run (relative to the repository root).
+reference_root: experiments/results/reference
+# Where the generated Markdown blocks are written (injected into the docs by sync_docs).
+generated_dir: experiments/results/reference/generated
+# Where the Before / After CSVs and charts are written, side by side.
+before_after_dir: experiments/results/reference/before_after
+# Where header-only CSV schema templates are written.
+templates_dir: experiments/results/templates
+
+federated:
+  # Heading used for the tables and the charts.
+  title: "Federated learning on UCI Adult"
+  # First line of every federated results section (required wording).
+  dataset_line: "Dataset: UCI Adult / Census Income (1994 U.S. Census extraction; 48,842 rows; workclass clients Private / Government / Self-employed plus IID control)"
+  # Summary CSV of the reference run, relative to reference_root.
+  summary_csv: federated_adult/summary.csv
+  # Per-client partition statistics of the reference run.
+  partition_stats_csv: federated_adult/partition_stats.csv
+  # Benchmark suite whose rows are used.
+  suite: main
+  # Client splits and their display names; the first one is the primary split.
+  splits:
+    workclass: workclass clients
+    iid: IID control
+  # Display names.
+  method_labels:
+    svm: SVM (centralised)
+    random_forest: Random Forest (centralised)
+    decision_tree: Decision Tree (centralised)
+    centralised_mlp: Centralised MLP (upper bound)
+    centralised_mlp_client_rows: Centralised MLP (client rows only)
+    majority_class: Majority class
+    local_only: Local-only (mean of 3 client models)
+    fedavg: Weighted FedAvg (no DP)
+    fedavg_dp_eps8: Weighted FedAvg + DP (ε = 8)
+    fedavg_dp_eps3: Weighted FedAvg + DP (ε = 3)
+    fedavg_dp_eps1: Weighted FedAvg + DP (ε = 1)
+  # Methods that are trained once on pooled rows and therefore do not depend on the split.
+  split_independent_methods: [svm, random_forest, decision_tree, centralised_mlp, centralised_mlp_client_rows, majority_class]
+  # [Before, After] pairs. Weighted FedAvg without DP is the After method against the
+  # centralised and local-only baselines, and the Before method against the DP runs.
+  pairs:
+    - [svm, fedavg]
+    - [random_forest, fedavg]
+    - [decision_tree, fedavg]
+    - [centralised_mlp, fedavg]
+    - [local_only, fedavg]
+    - [fedavg, fedavg_dp_eps8]
+    - [fedavg, fedavg_dp_eps3]
+    - [fedavg, fedavg_dp_eps1]
+  # Rows of the short version shown in the README, poster and slides (primary split only).
+  summary_metrics: [accuracy, f1]
+  summary_pairs:
+    - [svm, fedavg]
+    - [random_forest, fedavg]
+    - [decision_tree, fedavg]
+    - [centralised_mlp, fedavg]
+    - [local_only, fedavg]
+    - [fedavg, fedavg_dp_eps8]
+    - [fedavg, fedavg_dp_eps3]
+    - [fedavg, fedavg_dp_eps1]
+  # Bars of the chart, in order, with their role.
+  chart_methods:
+    - {method: svm, role: before, short: SVM}
+    - {method: random_forest, role: before, short: RF}
+    - {method: decision_tree, role: before, short: DT}
+    - {method: centralised_mlp, role: before, short: Central MLP}
+    - {method: local_only, role: before, short: Local-only}
+    - {method: fedavg, role: after, short: FedAvg}
+    - {method: fedavg_dp_eps8, role: after, short: "DP ε=8"}
+    - {method: fedavg_dp_eps3, role: after, short: "DP ε=3"}
+    - {method: fedavg_dp_eps1, role: after, short: "DP ε=1"}
+  # The privacy sweep, from most to least private, for the tradeoff table and chart.
+  epsilon_conditions:
+    - {method: fedavg_dp_eps1, label: "1"}
+    - {method: fedavg_dp_eps3, label: "3"}
+    - {method: fedavg_dp_eps8, label: "8"}
+    - {method: fedavg, label: "∞"}
+  metrics:
+    - {key: accuracy, label: Accuracy, unit: fraction, higher_is_better: true, near_zero: 1.0e-9, digits: 4, scale: 1.0}
+    - {key: f1, label: "F1 (class >50K)", unit: fraction, higher_is_better: true, near_zero: 1.0e-9, digits: 4, scale: 1.0}
+    - {key: precision, label: "Precision (class >50K)", unit: fraction, higher_is_better: true, near_zero: 1.0e-9, digits: 4, scale: 1.0}
+    - {key: recall, label: "Recall (class >50K)", unit: fraction, higher_is_better: true, near_zero: 1.0e-9, digits: 4, scale: 1.0}
+    # Largest minus smallest accuracy across the Private / Government / Self-employed test rows.
+    - {key: fairness_gap_accuracy, label: Per-client fairness gap (accuracy), unit: fraction, higher_is_better: false, near_zero: 0.001, digits: 4, scale: 1.0}
+    # Model bytes sent up and down over all rounds; zero for methods that never communicate.
+    - {key: bytes_total, label: Communication cost, unit: MB, higher_is_better: false, near_zero: 1.0e-6, digits: 3, scale: 1.0e-6}
+    # Largest per-client ε spent; ∞ for runs without differential privacy.
+    - {key: epsilon_max, label: Privacy budget ε, unit: ε, higher_is_better: false, near_zero: 1.0e-9, digits: 2, scale: 1.0}
+```
+<!-- END GENERATED: config_before_after -->
+
+### A.5 Optional FEMNIST benchmark
+
+This configuration exists for the optional FEMNIST benchmark; no FEMNIST run was made, and every FEMNIST result is `[Target / TBD]`.
+
+<!-- BEGIN GENERATED: config_federated_femnist -->
+`configs/optional/federated_femnist.yaml` (verbatim; comments carry the provenance tag of every key):
+
+```yaml
+# OPTIONAL secondary benchmark: FEMNIST (LEAF), one writer = one natural client, 62 classes,
+# 28x28 images flattened for the same MLP. Never the headline; every result stays
+# [Not run] until somebody runs it. This repository does NOT download FEMNIST: prepare
+# the LEAF JSON shards yourself (https://github.com/TalwalkarLab/leaf) and set data_dir.
+# Every value is [Assumption — not in paper]: chosen by this repository.
+
+base_config: ../federated_adult.yaml  # inherit protocol settings (rounds, optimizer, DP sweep) from the Adult config. [Assumption — not in paper]
+
+experiment:                           # run identity: name, seeds, output folder. [Assumption — not in paper]
+  name: federated_femnist             # run name. [Assumption — not in paper]
+  seeds: [100]                        # development seed only; no reporting run is planned. [Assumption — not in paper]
+  output_dir: experiments/results/runs/federated_femnist   # default --out folder. [Assumption — not in paper]
+
+dataset:                              # which dataset and how it is read and preprocessed. [Assumption — not in paper]
+  kind: femnist                       # use the femnist block. [Assumption — not in paper]
+  adult: null                         # unused. [Assumption — not in paper]
+  femnist:                            # LEAF FEMNIST reader settings. [Assumption — not in paper]
+    data_dir: data/femnist/train      # folder with LEAF-format *.json shards (git-ignored). [Assumption — not in paper]
+    max_writers: 20                   # use the first N eligible writers (sorted id) as clients; 0 = all. [Assumption — not in paper]
+    min_samples_per_writer: 50        # writers with fewer samples are skipped. [Assumption — not in paper]
+    test_fraction: 0.2                # per-writer fraction of samples moved to the shared test set. [Assumption — not in paper]
+
+evaluation:                           # shared evaluation set and fairness breakdown. [Assumption — not in paper]
+  group_attributes: []                # FEMNIST has no evaluation-only attributes. [Assumption — not in paper]
+
+model:                                # network architecture. [Assumption — not in paper]
+  hidden_sizes: [200, 200]            # MLP hidden widths for 784 inputs and 62 classes. [Assumption — not in paper]
+
+dp:                                   # differential-privacy settings (DP-SGD via Opacus). [Assumption — not in paper]
+  delta: 1.0e-3                       # must be below 1 / smallest writer (about 50-400 samples). [Assumption — not in paper]
+
+partitions:                           # client splits. [Assumption — not in paper]
+  splits: [writer, iid]               # natural writer split and the IID control. [Assumption — not in paper]
+  min_client_rows: 20                 # minimum rows per skewed client. [Assumption — not in paper]
+
+baselines:                            # centralised baselines. [Assumption — not in paper]
+  methods: [centralised_mlp, majority_class]   # skip the slow 62-class SVM / forest. [Assumption — not in paper]
+
+aggregation_suite:                    # aggregation suite: sample-weighted FedAvg vs the unweighted mean. [Assumption — not in paper]
+  split: writer                       # weighted vs unweighted on the natural writer split. [Assumption — not in paper]
+```
+<!-- END GENERATED: config_federated_femnist -->
+
+## Appendix B. Result file schemas
+
+<!-- BEGIN GENERATED: csv_schemas -->
+Column lists are read from the header line of each CSV in `experiments/results/reference/`; header-only copies are in `experiments/results/templates/`.
+
+| File | Columns |
+|---|---|
+| `before_after/epsilon_tradeoff.csv` | `split`, `target_epsilon`, `method`, `epsilon_max_mean`, `epsilon_max_std`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `n_seeds` |
+| `before_after/federated.csv` | `track`, `metric_key`, `metric`, `unit`, `direction`, `before_method`, `before_mean`, `before_std`, `before_n`, `after_method`, `after_mean`, `after_std`, `after_n`, `delta`, `improvement_pct`, `status`, `source_label`, `note` |
+| `federated_adult/dp_tradeoff.csv` | `split`, `condition`, `mode`, `target_epsilon`, `max_grad_norm`, `delta`, `achieved_epsilon_mean`, `achieved_epsilon_max`, `noise_multiplier_per_client`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `n_seeds` |
+| `federated_adult/final.csv` | `suite`, `split`, `method`, `seed`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `fairness_gap_accuracy`, `fairness_gap_f1`, `rounds`, `bytes_total`, `bytes_up`, `bytes_down`, `epsilon_max`, `delta`, `train_rows`, `num_clients`, `shared_across_splits` |
+| `federated_adult/partition_stats.csv` | `split`, `seed`, `client`, `rows`, `positives`, `positive_rate`, `share_of_client_rows`, `composition` |
+| `federated_adult/per_client.csv` | `suite`, `split`, `condition`, `seed`, `round`, `client`, `domain`, `n_train`, `sample_rate`, `noise_multiplier`, `epsilon`, `update_norm`, `train_loss`, `local_eval_accuracy`, `domain_n`, `domain_accuracy`, `domain_precision`, `domain_recall`, `domain_f1`, `shared_across_splits` |
+| `federated_adult/per_group.csv` | `suite`, `split`, `method`, `seed`, `attribute`, `group`, `n`, `accuracy`, `positive_prediction_rate`, `true_positive_rate`, `shared_across_splits` |
+| `federated_adult/per_round.csv` | `suite`, `split`, `condition`, `seed`, `round`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `bytes_up_cum`, `bytes_down_cum`, `epsilon_max`, `delta` |
+| `federated_adult/summary.csv` | `suite`, `split`, `method`, `shared_across_splits`, `n_seeds`, `accuracy_mean`, `accuracy_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `f1_mean`, `f1_std`, `f1_macro_mean`, `f1_macro_std`, `train_loss_mean`, `train_loss_std`, `fairness_gap_accuracy_mean`, `fairness_gap_accuracy_std`, `fairness_gap_f1_mean`, `fairness_gap_f1_std`, `bytes_total_mean`, `bytes_total_std`, `epsilon_max_mean`, `epsilon_max_std`, `train_rows_mean`, `train_rows_std` |
+| `federated_adult/timings.csv` | `suite`, `split`, `condition`, `seed`, `wall_time_s`, `shared_across_splits` |
+| `federated_adult_dp/dp_tradeoff.csv` | `split`, `condition`, `mode`, `target_epsilon`, `max_grad_norm`, `delta`, `achieved_epsilon_mean`, `achieved_epsilon_max`, `noise_multiplier_per_client`, `accuracy_mean`, `accuracy_std`, `f1_mean`, `f1_std`, `n_seeds` |
+| `federated_adult_dp/final.csv` | `suite`, `split`, `method`, `seed`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `fairness_gap_accuracy`, `fairness_gap_f1`, `rounds`, `bytes_total`, `bytes_up`, `bytes_down`, `epsilon_max`, `delta`, `train_rows`, `num_clients`, `shared_across_splits` |
+| `federated_adult_dp/partition_stats.csv` | `split`, `seed`, `client`, `rows`, `positives`, `positive_rate`, `share_of_client_rows`, `composition` |
+| `federated_adult_dp/per_client.csv` | `suite`, `split`, `condition`, `seed`, `round`, `client`, `domain`, `n_train`, `sample_rate`, `noise_multiplier`, `epsilon`, `update_norm`, `train_loss`, `local_eval_accuracy`, `domain_n`, `domain_accuracy`, `domain_precision`, `domain_recall`, `domain_f1`, `shared_across_splits` |
+| `federated_adult_dp/per_group.csv` | `suite`, `split`, `method`, `seed`, `attribute`, `group`, `n`, `accuracy`, `positive_prediction_rate`, `true_positive_rate`, `shared_across_splits` |
+| `federated_adult_dp/per_round.csv` | `suite`, `split`, `condition`, `seed`, `round`, `accuracy`, `precision`, `recall`, `f1`, `f1_macro`, `train_loss`, `bytes_up_cum`, `bytes_down_cum`, `epsilon_max`, `delta` |
+| `federated_adult_dp/summary.csv` | `suite`, `split`, `method`, `shared_across_splits`, `n_seeds`, `accuracy_mean`, `accuracy_std`, `precision_mean`, `precision_std`, `recall_mean`, `recall_std`, `f1_mean`, `f1_std`, `f1_macro_mean`, `f1_macro_std`, `train_loss_mean`, `train_loss_std`, `fairness_gap_accuracy_mean`, `fairness_gap_accuracy_std`, `fairness_gap_f1_mean`, `fairness_gap_f1_std`, `bytes_total_mean`, `bytes_total_std`, `epsilon_max_mean`, `epsilon_max_std`, `train_rows_mean`, `train_rows_std` |
+| `federated_adult_dp/timings.csv` | `suite`, `split`, `condition`, `seed`, `wall_time_s`, `shared_across_splits` |
+<!-- END GENERATED: csv_schemas -->
+
+## Appendix C. Glossary
+
+| Term | Meaning in this report |
+|---|---|
+| Before / After | A comparison of a baseline (Before) with the method under study (After) on one metric under the same protocol |
+| Byzantine client | A client that sends an arbitrary or malicious update instead of an honest one |
+| Communication ledger | The per-round count of parameter bytes sent to and from clients, in `src/federated/communication.py` |
+| Coordinate-wise median | An aggregation rule that takes, for each parameter separately, the median of the clients' values |
+| DP-SGD | Stochastic gradient descent with per-example clipping, Gaussian noise and random batch sampling |
+| (ε, δ) | The privacy parameters of differential privacy; smaller ε means stronger privacy |
+| FedAvg | Federated averaging: clients train locally and the server averages their models, weighted by row counts |
+| IID control | A partition that deals the same client rows into equal, identically distributed clients |
+| In-process driver | `InProcessGrid`, a Flower `Driver` implementation that delivers messages to the real client apps in one process and serializes each one |
+| Local-only | Each client trains alone on its own rows with no communication |
+| Majority-class reference | A predictor that always outputs `<=50K`; the floor any accuracy on Adult must be read against |
+| Noise multiplier | The ratio σ of the standard deviation of the DP-SGD noise to the clipping norm |
+| Non-IID | Client data that are not identically distributed: different label rates, feature distributions or sizes |
+| `[Assumption — not in paper]` | A setting chosen by this repository and documented in its configuration |
+| Per-client fairness gap | Largest minus smallest accuracy over the three workclass domains of the shared test set |
+| Poisson sampling | Batch sampling in which every row joins a batch independently with a fixed probability |
+| Record-level privacy | DP that protects individual rows, not whole clients |
+| Rényi DP accounting | A method of composing the privacy loss of many DP-SGD steps through Rényi divergences, then converting it to (ε, δ) |
+| Reporting seeds | Seeds 0 to 4, used only for the reference run and never for tuning |
+| `[Reproduced]` | A value obtained by running this repository's code under the documented conditions (the config, seeds, dataset and workload named next to it). The label says where a number comes from; it does not say that a number printed in a paper was reproduced |
+| Secure aggregation | A protocol that lets the server learn only the sum of the client updates; here only simulated |
+| `[Target / TBD]` | A result that has not been produced; no value is given |
+| Trimmed mean | An aggregation rule that drops the largest and smallest client values of each parameter and averages the rest |
+| Workclass clients | The three Adult clients Private, Government and Self-employed |
+
+## Appendix D. Replication checklist
+
+| Step | Command or check | Expected outcome |
+|---|---|---|
+| Install | `make install` | Editable install with all extras |
+| Tests | `make test` | All tests pass; Adult-only tests skip if the data are absent |
+| Smoke run | `make smoke` | The benchmark finishes at tiny scale on the synthetic toy domains without a download |
+| Data | `make data` | Adult downloaded from the canonical UCI host and checksums verified |
+| Benchmark | `make federated` | Results under `experiments/results/runs/federated_adult/` |
+| Reference run | `make reference` | Overwrites `experiments/results/reference/` and rebuilds the documents; only for maintainers |
+| Documentation | `make docs-check` | No stale generated block |
+| Compare | Your `summary.csv` against the reference | Results close to the reference; small floating-point differences are possible on other hardware or library versions |
+| Report | Replication report issue template | Environment, commands, differences |
+
+```bash
+python -m experiments.run_federated_benchmark --config configs/federated_adult.yaml \
+    --suite main --out experiments/results/runs/my_federated
+python -m experiments.run_federated_benchmark --config configs/federated_dp.yaml \
+    --suite main --out experiments/results/runs/my_federated_dp
+python -m experiments.sync_docs --check
+```
+
+## Appendix E. Dataset attribution
+
+The UCI Adult data source and licence are documented in the dataset card and `CITATION.cff`.
