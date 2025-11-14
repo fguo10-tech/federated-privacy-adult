@@ -69,9 +69,7 @@ def make_server_app(
 
         node_ids = list(driver.get_node_ids())
         for server_round in range(1, spec.num_rounds + 1):
-            train_config = ConfigsRecord(
-                dict(spec.train_config) | {"server-round": server_round}
-            )
+            train_config = ConfigsRecord(dict(spec.train_config) | {"server-round": server_round})
             train_content = RecordSet(
                 parameters_records={
                     ARRAYS_KEY: weights_to_parameters_record(weights, spec.parameter_names)
@@ -91,7 +89,9 @@ def make_server_app(
             train_replies = list(driver.send_and_receive(train_messages))
             aggregated, metrics = strategy.aggregate_train(server_round, train_replies)
             if aggregated is None:
-                raise RuntimeError(f"Flower returned no valid client updates in round {server_round}")
+                raise RuntimeError(
+                    f"Flower returned no valid client updates in round {server_round}"
+                )
             weights = parameters_record_to_weights(aggregated)
             sink.train_metrics[server_round] = (
                 {key: float(value) for key, value in metrics.items()} if metrics is not None else {}
@@ -105,9 +105,7 @@ def make_server_app(
                     parameters_records={
                         ARRAYS_KEY: weights_to_parameters_record(weights, spec.parameter_names)
                     },
-                    configs_records={
-                        CONFIG_KEY: ConfigsRecord(dict(spec.evaluate_config))
-                    },
+                    configs_records={CONFIG_KEY: ConfigsRecord(dict(spec.evaluate_config))},
                 )
                 strategy.ledger.record_down(server_round, evaluate_content, len(node_ids))
                 evaluate_messages = [

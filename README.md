@@ -22,14 +22,12 @@ infrastructure engineers who want to see what such a pipeline releases and what 
 [![License](https://img.shields.io/github/license/fguo10-tech/federated-privacy-adult)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-%3E%3D3.11-blue.svg)](https://www.python.org/)
 
-> Research reference implementation — external reference values are shown separately; see RESULTS.md for the values this code produces and the conditions under which it produces them.
+> Research reference implementation — values printed in the source paper are shown for reference only; see RESULTS.md for the values this code produces and the conditions under which it produces them.
 
 The file referred to in the banner is [experiments/results/RESULTS.md](experiments/results/RESULTS.md).
 The long-form write-up is the [project report](docs/report/PROJECT_REPORT.md); the topic guide
 [federated training with differential privacy across client domains](docs/investigations/01-federated-privacy-cross-domain.md)
-discusses the method and the results in depth, and the
-[deliverables checklist](docs/DELIVERABLES_CHECKLIST.md) lists every document and where each
-required item can be found.
+discusses the method and the results in depth.
 
 ## Contents
 
@@ -55,7 +53,12 @@ problem this repository addresses is how to train one model across such owners, 
 costs in accuracy under a privacy budget, compared with pooling the data in one place and with
 each owner training alone. The method is federated learning, in which clients train on their
 own data and send only model parameters to a server, combined with differential privacy, a
-mathematical bound on how much any single training record can change what is released.
+mathematical bound on how much any single training record can change what is released. This
+repository is follow-up research building on Zhang et al. (2025), "Federated Learning for
+Cross-Domain Data Privacy: A Distributed Approach to Secure Collaboration." It turns that
+cross-domain privacy direction into a reproducible reference implementation with explicit
+privacy accounting and documented baselines, while keeping paper-reported results distinct from
+results reproduced by this code.
 
 The companion project `ddqn-os-scheduling` is a separate repository with its own data, code and
 results; the two share the same direction and the same reporting conventions.
@@ -386,8 +389,7 @@ synthetic fixtures (never real data) live in `tests/fixtures/`.
 **`docs/`** holds the [project report](docs/report/PROJECT_REPORT.md), the topic guide under
 `docs/investigations/`, the four
 architecture diagrams under [docs/architecture/](docs/architecture/README.md), a
-[poster](docs/poster/POSTER.md), a [slide deck](docs/slides/PRESENTATION.md), the
-[deliverables checklist](docs/DELIVERABLES_CHECKLIST.md) and the
+[poster](docs/poster/POSTER.md), a [slide deck](docs/slides/PRESENTATION.md) and the
 [replication registry](docs/REPLICATIONS.md).
 
 **`.github/`** holds the CI workflow (lint, tests on Python 3.11 and 3.12, the smoke run and the

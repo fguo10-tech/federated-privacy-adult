@@ -129,7 +129,11 @@ class InProcessGrid(Driver):
 
     def pull_messages(self, message_ids: Iterable[str]) -> Iterable[Message]:
         """Return and remove replies corresponding to the requested message ids."""
-        return [self._replies.pop(message_id) for message_id in message_ids if message_id in self._replies]
+        return [
+            self._replies.pop(message_id)
+            for message_id in message_ids
+            if message_id in self._replies
+        ]
 
     def send_and_receive(
         self, messages: Iterable[Message], *, timeout: float | None = None

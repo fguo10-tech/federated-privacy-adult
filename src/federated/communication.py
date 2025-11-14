@@ -33,9 +33,7 @@ def raw_parameter_bytes(weights: list[np.ndarray]) -> int:
 
 def recordset_bytes(content: RecordSet) -> tuple[int, int]:
     """(parameter bytes, other record bytes) of a ``RecordSet``."""
-    arrays = sum(
-        parameters_record_bytes(record) for record in content.parameters_records.values()
-    )
+    arrays = sum(parameters_record_bytes(record) for record in content.parameters_records.values())
     other = sum(int(record.count_bytes()) for record in content.configs_records.values())
     other += sum(int(record.count_bytes()) for record in content.metrics_records.values())
     return int(arrays), int(other)

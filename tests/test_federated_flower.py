@@ -131,7 +131,7 @@ def test_client_reply_contains_no_raw_data(two_client) -> None:
         assert array.shape == reference.shape  # model-shaped, nothing else
     metrics = content.metrics_records["metrics"]
     assert set(metrics.keys()) == set(REPLY_METRIC_KEYS)
-    assert all(isinstance(value, (int, float)) for value in metrics.values())
+    assert all(isinstance(value, int | float) for value in metrics.values())
     rows = int((dataset.train.domain == 0).sum())
     assert metrics["num-examples"] == rows
     for array in parameters_record_to_weights(arrays):
@@ -318,7 +318,7 @@ def test_client_secret_never_travels(two_client) -> None:
             assert not any("secret" in str(key) for key in record.keys())
             for value in record.values():
                 values = value if isinstance(value, list) else [value]
-                assert not any(isinstance(v, (int, float)) and v in secrets_ for v in values)
+                assert not any(isinstance(v, int | float) and v in secrets_ for v in values)
 
 
 def test_dp_without_a_configured_secret_uses_os_entropy(two_client) -> None:

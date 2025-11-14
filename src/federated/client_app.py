@@ -213,9 +213,7 @@ def make_client_app(source: ClientDataSource, attack: AttackSpec | None) -> Clie
         allowed = REPLY_METRIC_KEYS if spec.dp_mode == "none" else DP_REPLY_METRIC_KEYS
         metrics = MetricsRecord({key: values[key] for key in allowed})
         content = RecordSet(
-            parameters_records={
-                ARRAYS_KEY: weights_to_parameters_record(weights, keys)
-            },
+            parameters_records={ARRAYS_KEY: weights_to_parameters_record(weights, keys)},
             metrics_records={METRICS_KEY: metrics},
         )
         return msg.create_reply(content)

@@ -90,7 +90,9 @@ class ConfigurableFedAvg:
             _weighted_metrics(metrics, counts),
         )
 
-    def aggregate_evaluate(self, server_round: int, replies: Iterable[Message]) -> MetricsRecord | None:
+    def aggregate_evaluate(
+        self, server_round: int, replies: Iterable[Message]
+    ) -> MetricsRecord | None:
         """Keep per-client evaluation metrics and compute their sample-weighted mean."""
         valid = self._valid_sorted(replies)
         if not valid:
@@ -122,9 +124,14 @@ def _weighted_metrics(metrics: list[MetricsRecord], counts: list[int]) -> Metric
         raise ValueError("client example counts must sum to a positive value")
     shared_keys = set.intersection(*(set(record.keys()) for record in metrics))
     values = {
-        key: sum(_scalar(record[key]) * count for record, count in zip(metrics, counts, strict=True))
+        key: sum(
+            _scalar(record[key]) * count for record, count in zip(metrics, counts, strict=True)
+        )
         / total
         for key in shared_keys
-        if all(isinstance(record[key], (int, float)) and not isinstance(record[key], bool) for record in metrics)
+        if all(
+            isinstance(record[key], int | float) and not isinstance(record[key], bool)
+            for record in metrics
+        )
     }
     return MetricsRecord(values)

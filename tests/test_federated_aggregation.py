@@ -87,9 +87,7 @@ def _reply(arrays: list[np.ndarray], n: int, pid: int) -> Message:
     record = ParametersRecord(
         {f"p{i}": array_from_numpy(a.astype(np.float32)) for i, a in enumerate(arrays)}
     )
-    metrics = MetricsRecord(
-        {"num-examples": n, "partition-id": pid, "train-loss": float(pid)}
-    )
+    metrics = MetricsRecord({"num-examples": n, "partition-id": pid, "train-loss": float(pid)})
     return _make_reply(
         RecordSet(
             parameters_records={"arrays": record},

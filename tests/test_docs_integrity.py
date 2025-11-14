@@ -132,7 +132,7 @@ def test_long_documents_meet_their_minimum_length(
 def test_required_documents_exist(repo_root: Path) -> None:
     required = [README, RESULTS, REPORT, POSTER, SLIDES, DATA_CARDS, INVESTIGATION,
                 "LICENSE", "CITATION.cff", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md",
-                "docs/DELIVERABLES_CHECKLIST.md", "docs/report/SOURCE_PAPER_FACTS.md",
+                "docs/report/SOURCE_PAPER_FACTS.md",
                 "docs/architecture/README.md", ".github/workflows/ci.yml"]  # fmt: skip
     required += [f"docs/architecture/{name}" for name in DIAGRAMS]
     required += [f"notebooks/{name}" for name in NOTEBOOKS]
